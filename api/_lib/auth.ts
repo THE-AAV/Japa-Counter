@@ -42,10 +42,10 @@ function getNeonAuthConfig() {
 export function applyCors(req: ApiRequest, res: ApiResponse): boolean {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PATCH, DELETE, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Authorization, Content-Type');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
 
   if (req.method === 'OPTIONS') {
-    res.status(204).end();
+    res.status(200).end();
     return true;
   }
 
@@ -94,7 +94,7 @@ export async function verifyAuth(
   }
 }
 
-export function parseJsonBody<T extends Record<string, unknown>>(req: ApiRequest): T | null {
+export function parseJsonBody<T extends object>(req: ApiRequest): T | null {
   if (!req.body) return null;
   if (typeof req.body === 'string') {
     try {

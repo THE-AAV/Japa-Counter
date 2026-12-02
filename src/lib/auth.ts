@@ -26,11 +26,12 @@ let nativeInitialized = false;
 let currentUser: AuthUser | null = null;
 
 function getOAuthRedirectUrl(): string {
-  const apiBase = import.meta.env.VITE_API_BASE_URL as string | undefined;
+  const apiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();
   if (apiBase && /^https?:\/\//i.test(apiBase)) {
-    return `${new URL(apiBase).origin}/auth/callback`;
+    const origin = apiBase.replace(/\/api\/?$/, '').replace(/\/+$/, '');
+    return `${origin}/auth/callback`;
   }
-  return `${window.location.origin}/auth/callback`;
+  throw new Error('VITE_API_BASE_URL must be an absolute URL for native Google sign-in.');
 }
 
 function notifyListeners(user: AuthUser | null) {
@@ -56,12 +57,12 @@ export async function initAuth(): Promise<AuthUser | null> {
       nativeInitialized = true;
 
       await CapacitorNeon.addListener('authStateChange', (event) => {
-        notifyListeners(mapUser(event?.user));
+        notifyListeners(mapUser(event.session?.user));
       });
     }
 
-    const { session, user } = await CapacitorNeon.getSession();
-    const mapped = session?.accessToken ? mapUser(user) : null;
+    const { session } = await CapacitorNeon.getSession();
+    const mapped = session?.accessToken ? mapUser(session.user) : null;
     notifyListeners(mapped);
     return mapped;
   }
@@ -100,7 +101,7 @@ function ensureNeonAuthUrl(): string {
 export async function signInWithEmail(email: string, password: string): Promise<AuthUser> {
   ensureNeonAuthUrl();
   if (Capacitor.isNativePlatform()) {
-    const { user } = await CapacitorNeon.signInWithEmail({ email, password });
+    const { user } = await CapacitorNeon.signInWithPassword({ email, password });
     const mapped = mapUser(user);
     if (!mapped) throw new Error('Sign-in failed.');
     notifyListeners(mapped);
@@ -198,7 +199,14 @@ export async function authFetch(path: string, options: RequestInit = {}): Promis
   }
 
   const token = await getBearerToken();
-  let baseUrl = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api').replace(/\/+$/, '');
+  const configuredApiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();
+  if (
+    Capacitor.isNativePlatform() &&
+    (!configuredApiBase || !/^https?:\/\//i.test(configuredApiBase))
+  ) {
+    throw new Error('VITE_API_BASE_URL must be an absolute URL for native API requests.');
+  }
+  let baseUrl = (configuredApiBase ?? '/api').replace(/\/+$/, '');
 
   // Guard against a localhost VITE_API_BASE_URL leaking into a deployed web origin
   if (

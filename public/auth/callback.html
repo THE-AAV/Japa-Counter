@@ -44,13 +44,10 @@
     </div>
     <script>
       (function () {
-        var params = new URLSearchParams(window.location.search);
-        var verifier = params.get('neon_auth_session_verifier');
-        var query = window.location.search || '';
-        if (verifier && !params.has('neon_auth_session_verifier')) {
-          query = '?neon_auth_session_verifier=' + encodeURIComponent(verifier);
-        }
-        var target = 'com.sadhana.japacounter://auth/callback' + query;
+        var target =
+          'com.sadhana.japacounter://auth/callback' +
+          window.location.search +
+          window.location.hash;
         var link = document.getElementById('fallback-link');
         if (link) link.href = target;
         window.location.replace(target);
