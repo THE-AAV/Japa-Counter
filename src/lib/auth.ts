@@ -186,7 +186,19 @@ export async function authFetch(path: string, options: RequestInit = {}): Promis
   }
 
   const token = await getBearerToken();
-  const baseUrl = (import.meta.env.VITE_API_BASE_URL ?? '/api').replace(/\/+$/, '');
+  let baseUrl = ((import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api').replace(/\/+$/, '');
+
+  // Guard against a localhost VITE_API_BASE_URL leaking into a deployed web origin
+  if (
+    !Capacitor.isNativePlatform() &&
+    typeof window !== 'undefined' &&
+    window.location.hostname !== 'localhost' &&
+    window.location.hostname !== '127.0.0.1' &&
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(baseUrl)
+  ) {
+    baseUrl = '/api';
+  }
+
   const normalizedPath = path.startsWith('/') ? path : `/${path}`;
   const finalPath =
     baseUrl.endsWith('/api') && normalizedPath.startsWith('/api/')
