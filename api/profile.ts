@@ -147,15 +147,20 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         return;
       }
 
-      await getOrCreateProfile(decoded.uid, decoded.name ?? null);
+      const current = await getOrCreateProfile(decoded.uid, decoded.name ?? null);
+
+      const nextFullName = fullName !== undefined ? fullName : current.full_name;
+      const nextGender = gender !== undefined ? gender : current.gender;
+      const nextAvatarId = avatarId ?? current.avatar_id;
+      const nextLanguage = preferredLanguage ?? current.preferred_language;
 
       const updated = await sql`
         UPDATE profiles
         SET
-          full_name = CASE WHEN ${fullName !== undefined} THEN ${fullName ?? null} ELSE full_name END,
-          gender = CASE WHEN ${gender !== undefined} THEN ${gender ?? null} ELSE gender END,
-          avatar_id = COALESCE(${avatarId ?? null}, avatar_id),
-          preferred_language = COALESCE(${preferredLanguage ?? null}, preferred_language)
+          full_name = ${nextFullName},
+          gender = ${nextGender},
+          avatar_id = ${nextAvatarId},
+          preferred_language = ${nextLanguage}
         WHERE firebase_uid = ${decoded.uid}
         RETURNING *
       `;
@@ -174,6 +179,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     res.status(405).json({ error: 'Method not allowed.' });
   } catch (err) {
     console.error('Error in /api/profile:', err);
-    res.status(500).json({ error: 'Internal server error.' });
+    const message = err instanceof Error ? err.message : 'Internal server error.';
+    res.status(500).json({ error: message });
   }
 }

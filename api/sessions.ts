@@ -162,6 +162,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     res.status(405).json({ error: 'Method not allowed.' });
   } catch (err) {
     console.error('Error in /api/sessions:', err);
-    res.status(500).json({ error: 'Internal server error.' });
+    const message = err instanceof Error ? err.message : 'Internal server error.';
+    res.status(500).json({ error: message });
   }
 }
