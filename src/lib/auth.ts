@@ -88,7 +88,17 @@ export function onAuthStateChange(callback: AuthListener): () => void {
   };
 }
 
+function ensureNeonAuthUrl(): string {
+  if (!neonAuthUrl) {
+    throw new Error(
+      'VITE_NEON_AUTH_URL is not set in this build. Add it in Vercel Environment Variables (Production) and redeploy.'
+    );
+  }
+  return neonAuthUrl;
+}
+
 export async function signInWithEmail(email: string, password: string): Promise<AuthUser> {
+  ensureNeonAuthUrl();
   if (Capacitor.isNativePlatform()) {
     const { user } = await CapacitorNeon.signInWithEmail({ email, password });
     const mapped = mapUser(user);
@@ -108,6 +118,7 @@ export async function signInWithEmail(email: string, password: string): Promise<
 }
 
 export async function signUpWithEmail(email: string, password: string): Promise<AuthUser> {
+  ensureNeonAuthUrl();
   const defaultName = email.split('@')[0];
 
   if (Capacitor.isNativePlatform()) {
@@ -137,6 +148,7 @@ export async function signUpWithEmail(email: string, password: string): Promise<
 }
 
 export async function signInWithGoogle(): Promise<void> {
+  ensureNeonAuthUrl();
   if (Capacitor.isNativePlatform()) {
     await CapacitorNeon.signInWithOAuth({
       provider: 'google',
