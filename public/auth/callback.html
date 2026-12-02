@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Completing Sign-In — Sadhana Japa</title>
+    <style>
+      body {
+        margin: 0;
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: #12100e;
+        color: #f5ece3;
+        font-family: system-ui, -apple-system, sans-serif;
+        text-align: center;
+        padding: 24px;
+      }
+      .card {
+        max-width: 360px;
+        padding: 24px;
+        border-radius: 16px;
+        background: #181512;
+        border: 1px solid #28231d;
+      }
+      a {
+        display: inline-block;
+        margin-top: 16px;
+        padding: 10px 18px;
+        border-radius: 10px;
+        background: #b8530f;
+        color: #fff8f0;
+        text-decoration: none;
+        font-weight: 600;
+        font-size: 14px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <p>Returning to Sadhana Japa...</p>
+      <a id="fallback-link" href="com.sadhana.japacounter://auth/callback">Open Sadhana Japa</a>
+    </div>
+    <script>
+      (function () {
+        var params = new URLSearchParams(window.location.search);
+        var verifier = params.get('neon_auth_session_verifier');
+        var query = window.location.search || '';
+        if (verifier && !params.has('neon_auth_session_verifier')) {
+          query = '?neon_auth_session_verifier=' + encodeURIComponent(verifier);
+        }
+        var target = 'com.sadhana.japacounter://auth/callback' + query;
+        var link = document.getElementById('fallback-link');
+        if (link) link.href = target;
+        window.location.replace(target);
+      })();
+    </script>
+  </body>
+</html>

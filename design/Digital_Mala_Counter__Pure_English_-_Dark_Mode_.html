@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="hi"><head><meta charset="utf-8"/><meta content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" name="viewport"/><meta content="mobile_stack" name="shell-type"/><link href="https://fonts.googleapis.com" rel="preconnect"/><link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/><link href="https://fonts.googleapis.com/css2?family=Noto+Serif+Devanagari:wght@400;500;600;700&amp;family=Noto+Serif:ital,wght@0,400;0,500;0,600;1,400&amp;family=Plus+Jakarta+Sans:wght@300;400;500;600;700&amp;display=swap" rel="stylesheet"/><link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/><style>@layer base{html,body{width:100vw;margin:0;padding:0;background-color:#0c0a08;color:#ede0d4;}body{overscroll-behavior:none;font-family:'Noto Serif Devanagari', 'Plus Jakarta Sans', serif;}.pb-safe{padding-bottom:env(safe-area-inset-bottom,0px);}.pt-safe{padding-top:env(safe-area-inset-top,0px);}main>:first-child{margin-top:0!important;}main>:last-child{margin-bottom:0!important;}}::-webkit-scrollbar{display:none;}</style><script src="https://cdn.tailwindcss.com"></script><script id="tailwind-config">tailwind.config = { darkMode: "class", theme: { extend: { colors: { "surface": "#0c0a08", "surface-container-lowest": "#080605", "surface-container-low": "#12100d", "surface-container": "#181512", "surface-container-high": "#1f1b17", "surface-container-highest": "#28231d", "outline": "#5a4d42", "outline-variant": "#382f27", "primary": "#ff9b57", "primary-container": "#b8530f", "on-primary": "#481800", "secondary": "#f4be64", "secondary-container": "#634300", "on-secondary": "#3f2800", "on-surface": "#f5ece3", "on-surface-variant": "#baa899" }, borderRadius: { "DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px" }, spacing: { "space-sm": "0.5rem", "space-xl": "2.5rem", "space-md": "1rem", "space-lg": "1.5rem", "gutter": "1rem", "space-xs": "0.25rem", "margin": "1.25rem" }, fontFamily: { "devanagari": ["Noto Serif Devanagari", "serif"], "title-lg": ["Noto Serif Devanagari", "serif"], "headline-md": ["Noto Serif Devanagari", "serif"], "counter-bead": ["Plus Jakarta Sans", "Noto Serif Devanagari", "sans-serif"], "body-md": ["Noto Serif Devanagari", "sans-serif"], "label-sm": ["Noto Serif Devanagari", "sans-serif"] }, fontSize: { "title-lg": ["1.25rem", { "lineHeight": "1.75rem", "fontWeight": "600" }], "counter-bead": ["4.5rem", { "lineHeight": "4.5rem", "letterSpacing": "-0.02em", "fontWeight": "300" }] } } } };</script><style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+<style>
+    body {
+      min-height: max(884px, 100dvh);
+    }
+  </style>
+  </head><body class="bg-[#0c0a08] font-devanagari text-[#ede0d4] min-h-screen flex flex-col"><header class="fixed top-0 w-full z-50 pt-safe bg-[#0c0a08]/90 backdrop-blur-xl border-b border-[#241e18] shadow-[0_4px_24px_rgba(0,0,0,0.6)]"><div class="h-16 px-margin flex items-center justify-between"><div class="flex items-center gap-space-xs"><button class="w-11 h-11 flex items-center justify-center text-[#baa899] hover:text-[#ff9b57] rounded-full transition-colors active:scale-95" onclick="history.back()" type="button"><span class="material-symbols-outlined text-2xl">arrow_back</span></button><h1 class="text-xl font-bold tracking-wide text-[#f5ece3]">जप माला गणक</h1></div><div class="w-9 h-9 rounded-full bg-[#1f1b17] border border-[#e87a35]/40 flex items-center justify-center shrink-0 shadow-[0_0_12px_rgba(232,122,53,0.25)]"><span class="material-symbols-outlined text-[#ff9b57] text-[20px]">person</span></div></div></header><main class="flex-1 flex flex-col relative w-full bg-[#0c0a08] pt-16 pb-safe"><div class="flex flex-col w-full px-margin pb-space-lg gap-space-md">
+<!-- Top Bar: Mantra Selector, Streak, Punya, Language, Avatar -->
+<div class="flex items-center justify-between gap-space-xs pt-space-sm">
+<button class="flex items-center gap-space-xs bg-surface-container-high px-space-md py-space-sm rounded-full shadow-md active:scale-95 transition-transform min-w-0" id="mantra-selector" type="button">
+<span class="font-label-lg text-label-lg text-on-surface truncate">Om Namah Shivaya</span>
+<span class="material-symbols-outlined text-primary text-[18px] shrink-0">expand_more</span>
+</button>
+<div class="flex items-center gap-space-xs shrink-0">
+<div class="flex items-center gap-space-xs bg-surface-container px-space-sm py-space-xs rounded-full">
+<span class="material-symbols-outlined text-primary-container text-[16px]" style="font-variation-settings: 'FILL' 1;">local_fire_department</span>
+<span class="font-label-md text-label-md text-on-surface">12 Days</span>
+</div>
+<div class="flex items-center gap-space-xs bg-surface-container px-space-sm py-space-xs rounded-full">
+<span class="material-symbols-outlined text-secondary text-[16px]" style="font-variation-settings: 'FILL' 1;">auto_awesome</span>
+<span class="font-label-md text-label-md text-secondary">1,240 Punya</span>
+</div>
+</div>
+</div>
+<!-- Sub-header: Language Pill & Deity Avatar -->
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-xs bg-surface-container-low px-space-sm py-space-xs rounded-full">
+<span class="material-symbols-outlined text-tertiary text-[14px]">translate</span>
+<span class="font-label-sm text-label-sm text-tertiary uppercase">English</span>
+</div>
+<div class="flex items-center gap-space-sm">
+<span class="font-body-sm text-body-sm text-on-surface-variant">Evening Sandhya</span>
+<div class="w-9 h-9 rounded-full overflow-hidden bg-surface-container-highest shadow-md shrink-0">
+<img class="w-full h-full object-cover" data-alt="Serene, minimalist devotional illustration of Lord Shiva in deep meditation under a twilight sky, bathed in warm glowing diya saffron and lamp gold highlights against a deep obsidian charcoal background, tranquil sacred atmosphere." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAsifluMMsJd5exx31Zhujt8i3pTsDncKkwpb-DSkssagjrwJnJA3X2MeWfa0X0ImVFXeD5Mas3xhsZMU_5N5zBXI1MbJ4Fwxd7NZ9jq0cKrya2Gg4I7RvVfw6T3pTdugLq_VocHcV24QxVQwGP54Fx4Ui88X1IztgvaxO5-FFJNwHKgVa4vFa5-LqS9KE9o8oDj0K1f4ns8vuCxgjlsaflhs0kNOY66urOiJE4Ggk"/>
+</div>
+</div>
+</div>
+<!-- Mode Switcher -->
+<div class="grid grid-cols-2 gap-space-xs bg-surface-container-low p-space-xs rounded-xl">
+<button class="py-space-sm px-space-md rounded-lg bg-primary-container text-on-primary-fixed font-label-lg text-label-lg shadow-md transition-all" id="mode-108" type="button">
+      108 Mala Mode
+    </button>
+<button class="py-space-sm px-space-md rounded-lg bg-transparent text-on-surface-variant font-label-lg text-label-lg transition-all" id="mode-unlimited" type="button">
+      Unlimited Chanting
+    </button>
+</div>
+<!-- Centerpiece: Glowing 108-Bead Circular Progress Ring -->
+<div class="relative flex flex-col items-center justify-center py-space-lg select-none cursor-pointer active:scale-[0.98] transition-transform" id="chant-tap-area">
+<!-- Ambient Diya Glow -->
+<div class="absolute w-64 h-64 rounded-full bg-gradient-to-br from-primary-container/20 via-secondary/10 to-transparent blur-2xl pointer-events-none transition-opacity duration-300 opacity-75" id="diya-glow"></div>
+<div class="relative w-60 h-60 flex items-center justify-center">
+<svg class="w-full h-full -rotate-90" viewbox="0 0 220 220">
+<defs>
+<lineargradient id="saffronGoldGrad" x1="0%" x2="100%" y1="0%" y2="100%">
+<stop offset="0%" stop-color="#e87a35"></stop>
+<stop offset="100%" stop-color="#f4be64"></stop>
+</lineargradient>
+</defs>
+<!-- Track Circle -->
+<circle cx="110" cy="110" fill="none" r="96" stroke="#221f1c" stroke-width="8"></circle>
+<!-- Active Progress Circle (54/108 = 50% of 603.18 = 301.59) -->
+<circle class="transition-all duration-300" cx="110" cy="110" fill="none" id="progress-ring" r="96" stroke="url(#saffronGoldGrad)" stroke-dasharray="603.18" stroke-dashoffset="301.59" stroke-linecap="round" stroke-width="8"></circle>
+</svg>
+<!-- Inner Obsidian Bead Surface -->
+<div class="absolute inset-4 rounded-full bg-surface-container flex flex-col items-center justify-center shadow-xl">
+<span class="font-label-sm text-label-sm text-secondary uppercase tracking-widest mb-space-xs">Current Bead</span>
+<div class="flex items-baseline gap-space-xs">
+<span class="font-display-mobile text-display-mobile text-on-surface" id="bead-count">54</span>
+<span class="font-headline-sm text-headline-sm text-on-surface-variant" id="bead-total">/ 108</span>
+</div>
+<div class="mt-space-sm flex items-center gap-space-xs bg-surface-container-high px-space-md py-space-xs rounded-full">
+<span class="material-symbols-outlined text-secondary text-[14px]" style="font-variation-settings: 'FILL' 1;">spa</span>
+<span class="font-label-md text-label-md text-secondary" id="malas-completed">Malas Completed: 3</span>
+</div>
+</div>
+</div>
+<p class="mt-space-md font-body-sm text-body-sm text-on-surface-variant">Tap anywhere to chant</p>
+<!-- Subtle Finish Session Button -->
+<button class="mt-space-sm px-space-lg py-space-sm rounded-lg bg-surface-container-high text-secondary font-label-lg text-label-lg shadow-sm active:scale-95 transition-transform" id="finish-session-btn" type="button">
+      Finish Session
+    </button>
+</div>
+<!-- Bottom Dismissible Devotional Wisdom Card -->
+<div class="relative bg-surface-container rounded-xl p-space-md shadow-lg flex flex-col gap-space-sm" id="wisdom-card">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-space-xs">
+<span class="material-symbols-outlined text-secondary text-[18px]" style="font-variation-settings: 'FILL' 1;">temple_hindu</span>
+<span class="font-label-md text-label-md text-secondary uppercase">Devotional Wisdom</span>
+</div>
+<button aria-label="Dismiss wisdom" class="w-7 h-7 rounded-full bg-surface-container-high flex items-center justify-center text-on-surface-variant active:scale-90 transition-transform" id="dismiss-wisdom" type="button">
+<span class="material-symbols-outlined text-[16px]">close</span>
+</button>
+</div>
+<p class="font-body-md text-body-md text-on-surface italic">
+      “Chant the name of the Lord with love and devotion; it purifies the mind and awakens the inner light.”
+    </p>
+<span class="font-body-sm text-body-sm text-on-surface-variant">— Sri Ramakrishna Paramahamsa</span>
+<div class="pt-space-xs flex items-center justify-between">
+<button class="flex items-center gap-space-sm bg-primary-container text-on-primary-fixed px-space-md py-space-sm rounded-lg font-label-lg text-label-lg shadow-md active:scale-95 transition-transform" id="listen-chant-btn" type="button">
+<span class="material-symbols-outlined text-[20px]" id="listen-icon" style="font-variation-settings: 'FILL' 1;">volume_up</span>
+<span id="listen-text">Listen to Chant</span>
+</button>
+<span class="font-label-sm text-label-sm text-tertiary">432 Hz Ambient</span>
+</div>
+</div>
+<!-- Bottom Tab Bar -->
+<nav class="mt-space-xs bg-surface-container-low rounded-xl p-space-xs grid grid-cols-3 gap-space-xs shadow-lg">
+<button class="flex flex-col items-center justify-center py-space-sm rounded-lg bg-surface-container-high text-primary" type="button">
+<span class="material-symbols-outlined text-[22px]" style="font-variation-settings: 'FILL' 1;">all_inclusive</span>
+<span class="font-label-sm text-label-sm mt-space-xs">Counter</span>
+</button>
+<button class="flex flex-col items-center justify-center py-space-sm rounded-lg text-on-surface-variant" type="button">
+<span class="material-symbols-outlined text-[22px]">menu_book</span>
+<span class="font-label-sm text-label-sm mt-space-xs">Passbook</span>
+</button>
+<button class="flex flex-col items-center justify-center py-space-sm rounded-lg text-on-surface-variant" type="button">
+<span class="material-symbols-outlined text-[22px]">self_improvement</span>
+<span class="font-label-sm text-label-sm mt-space-xs">Sadhana Profile</span>
+</button>
+</nav>
+</div>
+<script>
+  (function () {
+    let count = 54;
+    let malas = 3;
+    let isUnlimited = false;
+    const total = 108;
+    const circumference = 603.18;
+
+    const beadCountEl = document.getElementById('bead-count');
+    const beadTotalEl = document.getElementById('bead-total');
+    const malasEl = document.getElementById('malas-completed');
+    const ringEl = document.getElementById('progress-ring');
+    const glowEl = document.getElementById('diya-glow');
+    const tapArea = document.getElementById('chant-tap-area');
+    const mode108Btn = document.getElementById('mode-108');
+    const modeUnlimitedBtn = document.getElementById('mode-unlimited');
+    const dismissWisdomBtn = document.getElementById('dismiss-wisdom');
+    const wisdomCard = document.getElementById('wisdom-card');
+    const listenBtn = document.getElementById('listen-chant-btn');
+    const listenIcon = document.getElementById('listen-icon');
+    const listenText = document.getElementById('listen-text');
+    let isPlaying = false;
+
+    function updateRing() {
+      beadCountEl.textContent = count;
+      if (isUnlimited) {
+        beadTotalEl.classList.add('hidden');
+        ringEl.style.strokeDashoffset = '0';
+      } else {
+        beadTotalEl.classList.remove('hidden');
+        const progress = count / total;
+        ringEl.style.strokeDashoffset = (circumference * (1 - progress)).toFixed(2);
+      }
+      malasEl.textContent = 'Malas Completed: ' + malas;
+    }
+
+    tapArea.addEventListener('click', function (e) {
+      if (e.target.closest('#finish-session-btn')) return;
+      count += 1;
+      if (!isUnlimited && count >= total) {
+        count = 0;
+        malas += 1;
+      }
+      glowEl.classList.remove('opacity-75');
+      glowEl.classList.add('opacity-100');
+      setTimeout(function () {
+        glowEl.classList.remove('opacity-100');
+        glowEl.classList.add('opacity-75');
+      }, 180);
+      updateRing();
+    });
+
+    mode108Btn.addEventListener('click', function () {
+      isUnlimited = false;
+      mode108Btn.className = 'py-space-sm px-space-md rounded-lg bg-primary-container text-on-primary-fixed font-label-lg text-label-lg shadow-md transition-all';
+      modeUnlimitedBtn.className = 'py-space-sm px-space-md rounded-lg bg-transparent text-on-surface-variant font-label-lg text-label-lg transition-all';
+      if (count >= total) count = count % total;
+      updateRing();
+    });
+
+    modeUnlimitedBtn.addEventListener('click', function () {
+      isUnlimited = true;
+      modeUnlimitedBtn.className = 'py-space-sm px-space-md rounded-lg bg-primary-container text-on-primary-fixed font-label-lg text-label-lg shadow-md transition-all';
+      mode108Btn.className = 'py-space-sm px-space-md rounded-lg bg-transparent text-on-surface-variant font-label-lg text-label-lg transition-all';
+      updateRing();
+    });
+
+    dismissWisdomBtn.addEventListener('click', function () {
+      wisdomCard.classList.add('hidden');
+    });
+
+    listenBtn.addEventListener('click', function () {
+      isPlaying = !isPlaying;
+      listenIcon.textContent = isPlaying ? 'pause' : 'volume_up';
+      listenText.textContent = isPlaying ? 'Pause Chant' : 'Listen to Chant';
+    });
+  })();
+</script></main></body></html>

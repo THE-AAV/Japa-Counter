@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Sadhana Japa</string>
+    <string name="title_activity_main">Sadhana Japa</string>
+    <string name="package_name">com.sadhana.japacounter</string>
+    <string name="custom_url_scheme">com.sadhana.japacounter</string>
+</resources>

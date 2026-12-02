@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="45%" r="55%">
+      <stop offset="0%" stop-color="#4a2611"/>
+      <stop offset="55%" stop-color="#23160f"/>
+      <stop offset="100%" stop-color="#12100e"/>
+    </radialGradient>
+    <radialGradient id="halo" cx="50%" cy="45%" r="42%">
+      <stop offset="0%" stop-color="#f4be64" stop-opacity="0.5"/>
+      <stop offset="65%" stop-color="#ff9b57" stop-opacity="0.14"/>
+      <stop offset="100%" stop-color="#ff9b57" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffe1a8"/>
+      <stop offset="50%" stop-color="#f4be64"/>
+      <stop offset="100%" stop-color="#c96b1f"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" fill="url(#bg)"/>
+  <circle cx="128" cy="118" r="96" fill="url(#halo)"/>
+  <circle cx="128" cy="118" r="78" fill="none" stroke="#f4be64" stroke-opacity="0.25" stroke-width="1.5" stroke-dasharray="4 6"/>
+  <!-- Crescent Moon -->
+  <path d="M162 56a20 20 0 0 1-24 19 16 16 0 0 0 24-19z" fill="url(#gold)"/>
+  <!-- Jata / Hair Crown -->
+  <path d="M88 122c0-32 18-56 40-56s40 24 40 56c-10-10-22-14-40-14s-30 4-40 14z" fill="#2c221b" stroke="#f4be64" stroke-opacity="0.4" stroke-width="2"/>
+  <circle cx="128" cy="64" r="14" fill="#2c221b" stroke="#f4be64" stroke-width="2"/>
+  <!-- Face -->
+  <path d="M98 118c0 24 14 44 30 44s30-20 30-44c0-18-12-28-30-28s-30 10-30 28z" fill="#d9b28c"/>
+  <!-- Tripundra (3 sacred lines) & Third Eye -->
+  <path d="M112 104h32M114 109h28M116 114h24" stroke="#fff5e6" stroke-width="2.2" stroke-linecap="round"/>
+  <ellipse cx="128" cy="111" rx="3" ry="4.5" fill="#b83b1f"/>
+  <!-- Serene Closed Eyes -->
+  <path d="M108 124c4 3 10 3 14 0M134 124c4 3 10 3 14 0" stroke="#2c1d13" stroke-width="2.4" stroke-linecap="round" fill="none"/>
+  <path d="M121 142c4 2.5 10 2.5 14 0" stroke="#6b3e26" stroke-width="2" stroke-linecap="round" fill="none"/>
+  <!-- Shoulders & Rudraksha Mala -->
+  <path d="M64 236c6-38 30-56 64-56s58 18 64 56z" fill="#3a2314" stroke="#f4be64" stroke-opacity="0.35" stroke-width="2"/>
+  <path d="M98 176c14 16 46 16 60 0" fill="none" stroke="#8c4314" stroke-width="7" stroke-linecap="round" stroke-dasharray="2 9"/>
+  <!-- Trishul Accent -->
+  <path d="M128 192v40M115 202c0 8 6 12 13 12s13-4 13-12" fill="none" stroke="url(#gold)" stroke-width="3" stroke-linecap="round"/>
+</svg>

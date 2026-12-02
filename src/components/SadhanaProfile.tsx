@@ -1,0 +1,391 @@
+import { useMemo, useState } from 'react';
+import { DEITY_OPTIONS, TRANSLATIONS } from '../data/translations';
+import { DeityId, Language, PassbookEntry, SadhakaProfile, ThemeMode } from '../types/mala';
+import { DeityAvatar } from './DeityAvatar';
+
+interface SadhanaProfileProps {
+  language: Language;
+  onChangeLanguage: (lang: Language) => void;
+  theme: ThemeMode;
+  onToggleTheme: () => void;
+  profile: SadhakaProfile;
+  onChangeDeity: (deityId: DeityId) => void;
+  entries: PassbookEntry[];
+  activeDayMap: Record<string, number>;
+  todayChants: number;
+  totalMalas: number;
+  lifetimeChants: number;
+  onSignOut: () => void;
+  onDeleteAccount: () => Promise<void>;
+}
+
+export function SadhanaProfile({
+  language,
+  onChangeLanguage,
+  theme,
+  onToggleTheme,
+  profile,
+  onChangeDeity,
+  activeDayMap,
+  todayChants,
+  totalMalas,
+  lifetimeChants,
+  onSignOut,
+  onDeleteAccount,
+}: SadhanaProfileProps) {
+  const t = TRANSLATIONS[language];
+  const [copiedId, setCopiedId] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+
+  const handleDeleteClick = async () => {
+    setDeleteError(null);
+    setDeleting(true);
+    try {
+      await onDeleteAccount();
+    } catch (err) {
+      setDeleteError(err instanceof Error ? err.message : 'Failed to delete account.');
+      setDeleting(false);
+    }
+  };
+
+  const handleCopyId = async () => {
+    try {
+      await navigator.clipboard.writeText(profile.sadhakaId);
+      setCopiedId(true);
+      setTimeout(() => setCopiedId(false), 2000);
+    } catch {
+      setCopiedId(true);
+      setTimeout(() => setCopiedId(false), 2000);
+    }
+  };
+
+  // Current week Mon–Sun tracker
+  const toLocalDateKey = (d: Date): string => {
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${year}-${month}-${day}`;
+  };
+
+  const weekDays = useMemo(() => {
+    const now = new Date();
+    const dayOfWeek = now.getDay(); // 0=Sun..6=Sat
+    const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+    const result: { label: string; key: string; count: number; isToday: boolean }[] = [];
+    const todayKey = toLocalDateKey(now);
+
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(now);
+      d.setDate(now.getDate() + mondayOffset + i);
+      const key = toLocalDateKey(d);
+      result.push({
+        label: t.dayNames[i],
+        key,
+        count: activeDayMap[key] ?? 0,
+        isToday: key === todayKey,
+      });
+    }
+    return result;
+  }, [activeDayMap, t.dayNames]);
+
+  // 30-day saffron/gold activity heatmap
+  const heatmapDays = useMemo(() => {
+    const now = new Date();
+    const days: { key: string; count: number; label: string }[] = [];
+    for (let i = 29; i >= 0; i--) {
+      const d = new Date(now);
+      d.setDate(now.getDate() - i);
+      const key = toLocalDateKey(d);
+      days.push({
+        key,
+        count: activeDayMap[key] ?? 0,
+        label: d.toLocaleDateString(language === 'hi' ? 'hi-IN' : 'en-US', {
+          month: 'short',
+          day: 'numeric',
+        }),
+      });
+    }
+    return days;
+  }, [activeDayMap, language]);
+
+  const getHeatClass = (count: number) => {
+    if (count <= 0) return 'bg-[#EFE8DC] dark:bg-[#1f1b17] border-[#E2D6C3] dark:border-[#28231d]';
+    if (count < 54) return 'bg-[#F5C59A] dark:bg-[#5E2C0C] border-[#E8A972] dark:border-[#7A390F]';
+    if (count < 108) return 'bg-[#E88C43] dark:bg-[#8E410E] border-[#D17630] dark:border-[#B8530F]';
+    if (count < 324) return 'bg-[#D66A1F] dark:bg-[#B8530F] border-[#B8530F] dark:border-[#e87a35]';
+    return 'bg-[#B8530F] dark:bg-[#f4be64] border-[#9E450A] dark:border-[#ffd285]';
+  };
+
+  return (
+    <div className="w-full max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-8 space-y-6">
+      {/* Identity Card with Click-to-Copy Sadhaka ID */}
+      <div className="bg-white dark:bg-[#181512] rounded-2xl p-5 sm:p-6 border border-[#E4D9C8] dark:border-[#28231d] shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-4">
+          <DeityAvatar deityId={profile.deityId} sizeClass="w-16 h-16" />
+          <div>
+            <h2 className="text-xl sm:text-2xl font-serif-sacred font-semibold text-[#2A211B] dark:text-[#f5ece3]">
+              {profile.name}
+            </h2>
+            <p className="text-xs sm:text-sm text-[#5A4A3E] dark:text-[#baa899] mt-0.5">
+              {profile.gender ? `${t.genderDisplay[profile.gender]} · ` : ''}
+              {profile.contact}
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleCopyId}
+          className="flex items-center justify-between sm:justify-center gap-3 px-4 py-2.5 rounded-xl bg-[#FAF7F2] dark:bg-[#12100d] border border-[#E4D9C8] dark:border-[#382f27] hover:border-[#B8530F] dark:hover:border-[#ff9b57] transition-colors min-h-[44px]"
+        >
+          <div className="text-left">
+            <span className="block text-[10px] uppercase tracking-wider text-[#7D6B5D] dark:text-[#baa899]">
+              {t.sadhakaIdLabel}
+            </span>
+            <span className="text-sm font-mono font-semibold text-[#B8530F] dark:text-[#f4be64] tabular-nums">
+              {profile.sadhakaId}
+            </span>
+          </div>
+          <span className="material-symbols-outlined text-[18px] text-[#5A4A3E] dark:text-[#baa899]">
+            {copiedId ? 'check' : 'content_copy'}
+          </span>
+          {copiedId && (
+            <span className="text-xs font-medium text-[#B8530F] dark:text-[#ff9b57]">{t.copied}</span>
+          )}
+        </button>
+      </div>
+
+      {/* Stats Cards */}
+      <div className="grid grid-cols-3 gap-3 sm:gap-4">
+        <div className="bg-white dark:bg-[#181512] rounded-xl p-4 border border-[#E4D9C8] dark:border-[#28231d]">
+          <p className="text-xs text-[#5A4A3E] dark:text-[#baa899]">{t.todaysChants}</p>
+          <p className="text-2xl sm:text-3xl font-light text-[#2A211B] dark:text-[#f5ece3] tabular-nums mt-1">
+            {todayChants.toLocaleString()}
+          </p>
+        </div>
+        <div className="bg-white dark:bg-[#181512] rounded-xl p-4 border border-[#E4D9C8] dark:border-[#28231d]">
+          <p className="text-xs text-[#5A4A3E] dark:text-[#baa899]">{t.totalMalas}</p>
+          <p className="text-2xl sm:text-3xl font-light text-[#B8530F] dark:text-[#ff9b57] tabular-nums mt-1">
+            {totalMalas.toLocaleString()}
+          </p>
+        </div>
+        <div className="bg-white dark:bg-[#181512] rounded-xl p-4 border border-[#E4D9C8] dark:border-[#28231d]">
+          <p className="text-xs text-[#5A4A3E] dark:text-[#baa899]">{t.lifetimeChants}</p>
+          <p className="text-2xl sm:text-3xl font-light text-[#9E6B13] dark:text-[#f4be64] tabular-nums mt-1">
+            {lifetimeChants.toLocaleString()}
+          </p>
+        </div>
+      </div>
+
+      {/* 7-Day Streak Tracker & 30-Day Heatmap */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-5 bg-white dark:bg-[#181512] rounded-2xl p-5 border border-[#E4D9C8] dark:border-[#28231d] space-y-4">
+          <div className="flex items-center justify-between">
+            <h3 className="text-base font-medium text-[#2A211B] dark:text-[#f5ece3]">
+              {t.dailyStreakTitle}
+            </h3>
+            <div className="flex items-center gap-1 text-sm font-semibold text-[#B8530F] dark:text-[#ff9b57] tabular-nums">
+              <span className="material-symbols-outlined material-symbols-filled text-[18px]">
+                local_fire_department
+              </span>
+              <span>
+                {profile.streakDays} {t.days}
+              </span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-7 gap-2 pt-2">
+            {weekDays.map((day) => {
+              const active = day.count > 0;
+              return (
+                <div key={day.key} className="flex flex-col items-center gap-2">
+                  <div
+                    className={`w-9 h-9 rounded-full flex items-center justify-center border text-xs font-medium transition-colors ${
+                      active
+                        ? 'bg-[#B8530F] border-[#B8530F] text-[#FFF8F0]'
+                        : day.isToday
+                        ? 'bg-[#FAF7F2] dark:bg-[#1f1b17] border-[#B8530F] dark:border-[#ff9b57] text-[#2A211B] dark:text-[#f5ece3]'
+                        : 'bg-[#FAF7F2] dark:bg-[#12100d] border-[#E4D9C8] dark:border-[#28231d] text-[#7D6B5D] dark:text-[#baa899]'
+                    }`}
+                  >
+                    {active ? (
+                      <span className="material-symbols-outlined text-[16px]">check</span>
+                    ) : (
+                      day.label
+                    )}
+                  </div>
+                  <span className="text-[11px] text-[#5A4A3E] dark:text-[#baa899]">{day.label}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="lg:col-span-7 bg-white dark:bg-[#181512] rounded-2xl p-5 border border-[#E4D9C8] dark:border-[#28231d] space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="text-base font-medium text-[#2A211B] dark:text-[#f5ece3]">
+                {t.heatmapTitle}
+              </h3>
+              <p className="text-xs text-[#5A4A3E] dark:text-[#baa899] mt-0.5">{t.heatmapSubtitle}</p>
+            </div>
+
+            <div className="flex items-center gap-1.5 text-[11px] text-[#5A4A3E] dark:text-[#baa899]">
+              <span>{t.less}</span>
+              <span className="w-3 h-3 rounded-sm bg-[#EFE8DC] dark:bg-[#1f1b17] border border-[#E2D6C3] dark:border-[#28231d]" />
+              <span className="w-3 h-3 rounded-sm bg-[#F5C59A] dark:bg-[#5E2C0C]" />
+              <span className="w-3 h-3 rounded-sm bg-[#D66A1F] dark:bg-[#B8530F]" />
+              <span className="w-3 h-3 rounded-sm bg-[#B8530F] dark:bg-[#f4be64]" />
+              <span>{t.more}</span>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-10 gap-1.5 sm:gap-2">
+            {heatmapDays.map((day) => (
+              <div
+                key={day.key}
+                title={`${day.label}: ${day.count} ${t.chantsUnit}`}
+                className={`aspect-square rounded-md border transition-colors ${getHeatClass(day.count)}`}
+              />
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* Deity Avatar Switcher & Appearance / Language */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div className="lg:col-span-7 bg-white dark:bg-[#181512] rounded-2xl p-5 border border-[#E4D9C8] dark:border-[#28231d] space-y-3">
+          <h3 className="text-base font-medium text-[#2A211B] dark:text-[#f5ece3]">
+            {t.changeDeityTitle}
+          </h3>
+          <div className="grid grid-cols-3 sm:grid-cols-6 gap-2.5">
+            {DEITY_OPTIONS.map((deity) => {
+              const selected = deity.id === profile.deityId;
+              return (
+                <button
+                  key={deity.id}
+                  type="button"
+                  onClick={() => onChangeDeity(deity.id)}
+                  className={`p-2.5 rounded-xl border flex flex-col items-center gap-1.5 transition-all min-h-[82px] ${
+                    selected
+                      ? 'bg-[#F5EDE0] dark:bg-[#1f1b17] border-[#B8530F] dark:border-[#ff9b57]'
+                      : 'bg-[#FAF7F2] dark:bg-[#12100d] border-[#E4D9C8] dark:border-[#28231d]'
+                  }`}
+                >
+                  <DeityAvatar deityId={deity.id} sizeClass="w-10 h-10" />
+                  <span className="text-xs font-medium text-[#2A211B] dark:text-[#f5ece3]">
+                    {deity.name[language]}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="lg:col-span-5 bg-white dark:bg-[#181512] rounded-2xl p-5 border border-[#E4D9C8] dark:border-[#28231d] space-y-4">
+          <h3 className="text-base font-medium text-[#2A211B] dark:text-[#f5ece3]">
+            {t.appearanceLanguage}
+          </h3>
+
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm text-[#5A4A3E] dark:text-[#baa899]">{t.themeLabel}</span>
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              className="px-3.5 py-2 rounded-xl bg-[#FAF7F2] dark:bg-[#12100d] border border-[#E4D9C8] dark:border-[#382f27] text-xs font-medium text-[#2A211B] dark:text-[#f5ece3] flex items-center gap-2 min-h-[40px]"
+            >
+              <span className="material-symbols-outlined text-[16px]">
+                {theme === 'dark' ? 'dark_mode' : 'light_mode'}
+              </span>
+              <span>{theme === 'dark' ? t.themeDark : t.themeLight}</span>
+            </button>
+          </div>
+
+          <div className="flex items-center justify-between gap-3">
+            <span className="text-sm text-[#5A4A3E] dark:text-[#baa899]">{t.languageLabel}</span>
+            <div className="flex items-center bg-[#EFE8DC] dark:bg-[#12100d] p-1 rounded-xl border border-[#E2D6C3] dark:border-[#382f27]">
+              <button
+                type="button"
+                onClick={() => onChangeLanguage('en')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors min-h-[36px] ${
+                  language === 'en'
+                    ? 'bg-[#B8530F] text-[#FFF8F0]'
+                    : 'text-[#5A4A3E] dark:text-[#baa899]'
+                }`}
+              >
+                {t.english}
+              </button>
+              <button
+                type="button"
+                onClick={() => onChangeLanguage('hi')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors min-h-[36px] ${
+                  language === 'hi'
+                    ? 'bg-[#B8530F] text-[#FFF8F0]'
+                    : 'text-[#5A4A3E] dark:text-[#baa899]'
+                }`}
+              >
+                {t.hindi}
+              </button>
+            </div>
+          </div>
+
+          <div className="pt-2 border-t border-[#EFE8DC] dark:border-[#28231d] space-y-2.5">
+            <button
+              type="button"
+              onClick={onSignOut}
+              className="w-full py-2.5 px-4 rounded-xl border border-[#E4D9C8] dark:border-[#382f27] bg-[#FAF7F2] dark:bg-[#12100d] hover:bg-[#F5EDE0] dark:hover:bg-[#1f1b17] text-xs font-medium text-[#B83B1F] dark:text-[#ff9b57] flex items-center justify-center gap-2 min-h-[44px]"
+            >
+              <span className="material-symbols-outlined text-[18px]">logout</span>
+              <span>{t.signOut}</span>
+            </button>
+
+            {!confirmDelete ? (
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmDelete(true);
+                  setDeleteError(null);
+                }}
+                className="w-full py-2 px-4 rounded-xl text-xs font-medium text-[#7D6B5D] dark:text-[#baa899] hover:text-[#B83B1F] dark:hover:text-[#ff9b57] flex items-center justify-center gap-1.5 min-h-[40px]"
+              >
+                <span className="material-symbols-outlined text-[16px]">delete_forever</span>
+                <span>{t.deleteAccount}</span>
+              </button>
+            ) : (
+              <div className="p-3 rounded-xl bg-[#FAF7F2] dark:bg-[#12100d] border border-[#B83B1F]/40 dark:border-[#ff9b57]/40 space-y-2.5">
+                <p className="text-xs text-[#2A211B] dark:text-[#f5ece3] leading-relaxed">
+                  {t.deleteAccountConfirm}
+                </p>
+                {deleteError && (
+                  <p role="alert" className="text-xs text-[#B83B1F] dark:text-[#ff9b57]">
+                    {deleteError}
+                  </p>
+                )}
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    disabled={deleting}
+                    onClick={() => setConfirmDelete(false)}
+                    className="py-2 px-3 rounded-lg border border-[#E4D9C8] dark:border-[#382f27] text-xs font-medium text-[#5A4A3E] dark:text-[#baa899] min-h-[38px]"
+                  >
+                    {t.cancel}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deleting}
+                    onClick={handleDeleteClick}
+                    className="py-2 px-3 rounded-lg bg-[#B83B1F] hover:bg-[#9E2F16] text-[#FFF8F0] text-xs font-semibold min-h-[38px] disabled:opacity-60"
+                  >
+                    {deleting ? t.deletingAccount : t.confirmDeleteButton}
+                  </button>
+                </div>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

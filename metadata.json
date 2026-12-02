@@ -1,0 +1,6 @@
+{
+  "name": "Japa Mala Counter",
+  "description": "A serene dark-mode digital Japa Mala counter, devotional passbook, and sadhana tracker with 108-bead progress ring and 432 Hz ambient sound.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
