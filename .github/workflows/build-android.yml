@@ -27,7 +27,7 @@ jobs:
           java-version: '21'
 
       - name: Install dependencies
-        run: npm ci
+        run: npm install
 
       - name: Build web assets
         env:
@@ -36,7 +36,9 @@ jobs:
         run: npm run build
 
       - name: Sync Capacitor Android project
-        run: npx cap sync android
+        run: |
+          if [ ! -d "android" ]; then npx cap add android; fi
+          npx cap sync android
 
       - name: Assemble Debug APK
         run: |
