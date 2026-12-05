@@ -20,13 +20,18 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
   try {
     if (req.method === 'GET') {
-      const sessions = await sql`
+      const [sessions, transactions] = await Promise.all([sql`
         SELECT *
         FROM japa_sessions
         WHERE user_id = ${decoded.uid}
         ORDER BY ended_at DESC
-      `;
-      res.status(200).json({ sessions });
+      `, sql`
+        SELECT id, transaction_type, points, description, session_id, created_at
+        FROM punya_transactions
+        WHERE user_id = ${decoded.uid}
+        ORDER BY created_at DESC, id DESC
+      `]);
+      res.status(200).json({ sessions, transactions });
       return;
     }
 
@@ -79,6 +84,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       } else if (mode === 'mala_108') {
         malasCompleted = Math.floor(chantsCount / 108);
       }
+      if (mode === 'unlimited') {
+        malasCompleted = 0;
+      }
 
       if (typeof body.started_at !== 'string' || Number.isNaN(Date.parse(body.started_at))) {
         res.status(400).json({ error: 'started_at must be a valid ISO timestamp.' });
@@ -97,22 +105,23 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
           res.status(400).json({ error: 'ended_at cannot be earlier than started_at.' });
           return;
         }
+        if (parsedEnded.getTime() > Date.now() + 5 * 60 * 1000) {
+          res.status(400).json({ error: 'ended_at cannot be more than five minutes in the future.' });
+          return;
+        }
         endedAt = parsedEnded.toISOString();
       }
 
-      // Calculate points strictly on the server
-      const pointsEarned = mode === 'mala_108' ? malasCompleted * 100 : chantsCount * 1;
-
-      const existingProfile = await sql`
-        SELECT firebase_uid FROM profiles WHERE firebase_uid = ${decoded.uid} LIMIT 1
-      `;
-      if (existingProfile.length === 0) {
-        res.status(404).json({ error: 'Profile not found. Initialize profile via GET /api/profile first.' });
-        return;
-      }
-
-      const [insertedRows, updatedProfileRows] = await sql.transaction([
+      const [lockedProfiles, insertedRows, updatedProfileRows] = await sql.transaction([
         sql`
+          SELECT firebase_uid
+               , deletion_pending
+          FROM profiles
+          WHERE firebase_uid = ${decoded.uid}
+          FOR UPDATE
+        `,
+        sql`
+          WITH inserted_session AS (
           INSERT INTO japa_sessions (
             user_id,
             mantra_name,
@@ -123,33 +132,114 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             started_at,
             ended_at
           )
-          VALUES (
+          SELECT
             ${decoded.uid},
             ${mantraName},
             ${mode},
             ${chantsCount},
             ${malasCompleted},
-            ${pointsEarned},
+            GREATEST(
+              0,
+              FLOOR((COALESCE((
+                SELECT SUM(chants_count)
+                FROM japa_sessions
+                WHERE user_id = ${decoded.uid}
+              ), 0) + ${chantsCount})::numeric / 108)
+              - FLOOR(COALESCE((
+                SELECT SUM(chants_count)
+                FROM japa_sessions
+                WHERE user_id = ${decoded.uid}
+              ), 0)::numeric / 108)
+            )::int,
             ${startedAt},
             ${endedAt}
-          )
+            WHERE EXISTS (
+              SELECT 1
+              FROM profiles
+              WHERE firebase_uid = ${decoded.uid}
+                AND deletion_pending = false
+            )
           RETURNING *
+          ),
+          inserted_credit AS (
+            INSERT INTO punya_transactions (
+              user_id,
+              transaction_type,
+              points,
+              description,
+              session_id,
+              created_at
+            )
+            SELECT
+              user_id,
+              'credit',
+              points_earned,
+              CASE WHEN mode = 'mala_108' THEN 'Mala Japa' ELSE 'Nirantar Japa' END,
+              id,
+              ended_at
+            FROM inserted_session
+            WHERE points_earned > 0
+            RETURNING id
+          )
+          SELECT * FROM inserted_session
         `,
         sql`
+          WITH activity_dates AS (
+            SELECT DISTINCT (ended_at AT TIME ZONE 'Asia/Kolkata')::date AS activity_date
+            FROM japa_sessions
+            WHERE user_id = ${decoded.uid}
+          ),
+          ranked_dates AS (
+            SELECT
+              activity_date,
+              MAX(activity_date) OVER () AS latest_date,
+              ROW_NUMBER() OVER (ORDER BY activity_date DESC) AS position
+            FROM activity_dates
+          ),
+          streak AS (
+            SELECT
+              MAX(latest_date) AS last_date,
+              COALESCE(
+                COUNT(*) FILTER (WHERE latest_date - activity_date = position - 1),
+                0
+              )::int AS days
+            FROM ranked_dates
+          )
           UPDATE profiles
           SET
-            total_punya_points = COALESCE(total_punya_points, 0) + ${pointsEarned},
+            total_punya_points = COALESCE(total_punya_points, 0) + GREATEST(
+              0,
+              FLOOR((COALESCE((
+                SELECT SUM(chants_count)
+                FROM japa_sessions
+                WHERE user_id = ${decoded.uid}
+              ), 0))::numeric / 108)
+              - FLOOR((COALESCE((
+                SELECT SUM(chants_count)
+                FROM japa_sessions
+                WHERE user_id = ${decoded.uid}
+              ), 0) - ${chantsCount})::numeric / 108)
+            )::bigint,
             current_streak = CASE
-              WHEN last_japa_date IS NULL THEN 1
-              WHEN last_japa_date = (now() AT TIME ZONE 'Asia/Kolkata')::date THEN GREATEST(COALESCE(current_streak, 0), 1)
-              WHEN last_japa_date = ((now() AT TIME ZONE 'Asia/Kolkata')::date - INTERVAL '1 day')::date THEN COALESCE(current_streak, 0) + 1
-              ELSE 1
+              WHEN streak.last_date >= (now() AT TIME ZONE 'Asia/Kolkata')::date - 1 THEN streak.days
+              ELSE 0
             END,
-            last_japa_date = (now() AT TIME ZONE 'Asia/Kolkata')::date
+            last_japa_date = streak.last_date
+          FROM streak
           WHERE firebase_uid = ${decoded.uid}
+            AND deletion_pending = false
           RETURNING *
         `,
       ]);
+
+      if (!lockedProfiles.length) {
+        res.status(404).json({ error: 'Profile not found. Initialize profile via GET /api/profile first.' });
+        return;
+      }
+      if (lockedProfiles[0].deletion_pending) {
+        res.status(410).json({ error: 'Account deletion is in progress.' });
+        return;
+      }
 
       res.status(201).json({
         session: insertedRows[0],

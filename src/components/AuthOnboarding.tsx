@@ -16,6 +16,7 @@ interface AuthOnboardingProps {
     deityId: DeityId;
     language: Language;
   }) => Promise<void>;
+  onRestorePassbook: (file: File) => Promise<void>;
 }
 
 export function AuthOnboarding({
@@ -26,19 +27,21 @@ export function AuthOnboarding({
   theme,
   onToggleTheme,
   onCompleteOnboarding,
+  onRestorePassbook,
 }: AuthOnboardingProps) {
   const t = TRANSLATIONS[language];
 
   // Login state
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [isSignUp, setIsSignUp] = useState(false);
+  const [isSignUp, setIsSignUp] = useState(true);
   const [authLoading, setAuthLoading] = useState<'google' | 'email' | null>(null);
 
   // Onboarding state
   const [gender, setGender] = useState<Gender | null>(null);
   const [deityId, setDeityId] = useState<DeityId>('shiva');
   const [savingProfile, setSavingProfile] = useState(false);
+  const [restoreFile, setRestoreFile] = useState<File | null>(null);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -87,6 +90,9 @@ export function AuthOnboarding({
     setErrorMsg(null);
     setSavingProfile(true);
     try {
+      if (restoreFile) {
+        await onRestorePassbook(restoreFile);
+      }
       await onCompleteOnboarding({
         gender,
         deityId,
@@ -100,7 +106,7 @@ export function AuthOnboarding({
   };
 
   return (
-    <div className="min-h-dvh bg-[#F9F6F0] dark:bg-[#12100E] text-[#2A211B] dark:text-[#f5ece3] flex flex-col">
+    <div className="min-h-dvh pb-safe bg-[#F9F6F0] dark:bg-[#12100E] text-[#2A211B] dark:text-[#f5ece3] flex flex-col">
       {/* Top Bar: Language Switcher & Theme Toggle */}
       <header className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-5 pb-2 flex items-center justify-between gap-4">
         <div className="flex items-center gap-2">
@@ -358,20 +364,46 @@ export function AuthOnboarding({
                         key={deity.id}
                         type="button"
                         onClick={() => setDeityId(deity.id)}
-                        className={`p-2.5 rounded-xl border flex flex-col items-center gap-1.5 transition-all min-h-[84px] ${
+                        aria-pressed={selected}
+                        aria-label={`${deity.name[language]}${selected ? ', selected' : ''}`}
+                        className={`relative p-2.5 rounded-xl border flex flex-col items-center gap-1.5 transition-all min-h-[84px] ${
                           selected
-                            ? 'bg-[#F5EDE0] dark:bg-[#1f1b17] border-[#B8530F] dark:border-[#ff9b57] shadow-sm'
+                            ? 'bg-[#F5EDE0] dark:bg-[#1f1b17] border-[#B8530F] dark:border-[#ff9b57] ring-2 ring-[#B8530F]/30 dark:ring-[#ff9b57]/30 shadow-sm'
                             : 'bg-[#FAF7F2] dark:bg-[#12100d] border-[#E4D9C8] dark:border-[#28231d] hover:border-[#B8530F]/40'
                         }`}
                       >
-                        <DeityAvatar deityId={deity.id} sizeClass="w-10 h-10" />
+                        <DeityAvatar
+                          deityId={deity.id}
+                          sizeClass="w-12 h-12"
+                          className="border-2 border-[#ead7b7] dark:border-[#f4be64]/50"
+                        />
                         <span className="text-xs font-medium text-[#2A211B] dark:text-[#f5ece3]">
                           {deity.name[language]}
                         </span>
+                        {selected && (
+                          <span className="absolute top-1.5 right-1.5 w-5 h-5 rounded-full bg-[#B8530F] dark:bg-[#f4be64] text-white dark:text-[#211b18] flex items-center justify-center">
+                            <span className="material-symbols-outlined text-[14px]" aria-hidden="true">check</span>
+                          </span>
+                        )}
                       </button>
                     );
                   })}
                 </div>
+              </div>
+
+              <div className="rounded-xl border border-[#E4D9C8] dark:border-[#382f27] bg-[#FAF7F2] dark:bg-[#12100d] p-3">
+                <label className="block text-xs font-semibold text-[#2A211B] dark:text-[#f5ece3]">
+                  {t.restorePassbook}
+                  <input
+                    type="file"
+                    accept="application/json,.json"
+                    onChange={(event) => setRestoreFile(event.target.files?.[0] ?? null)}
+                    className="mt-2 block w-full text-xs font-normal file:mr-3 file:rounded-lg file:border-0 file:bg-[#EFE8DC] dark:file:bg-[#1f1b17] file:px-3 file:py-2 file:text-xs file:font-medium file:text-[#5A4A3E] dark:file:text-[#f5ece3]"
+                  />
+                </label>
+                <p className="mt-1.5 text-xs text-[#7D6B5D] dark:text-[#baa899]">
+                  {t.restorePassbookHelp}
+                </p>
               </div>
 
               {errorMsg && (

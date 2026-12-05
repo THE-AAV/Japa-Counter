@@ -46,6 +46,10 @@ export interface Preferences {
   ambientDroneEnabled: boolean;
   quotesVisible: boolean;
   quoteAutoRotate: boolean;
+  morningReminderEnabled: boolean;
+  morningReminderTime: string;
+  eveningReminderEnabled: boolean;
+  eveningReminderTime: string;
 }
 
 export interface SadhakaProfile {
@@ -93,4 +97,22 @@ export interface DbJapaSession {
   points_earned: number;
   started_at: string;
   ended_at: string;
+}
+
+export interface PunyaTransaction {
+  id: string;
+  transactionType: 'credit' | 'debit';
+  points: number;
+  description: string;
+  sessionId: string | null;
+  createdAt: string;
+}
+
+export interface DbPunyaTransaction {
+  id: string;
+  transaction_type: 'credit' | 'debit';
+  points: number;
+  description: string;
+  session_id: string | null;
+  created_at: string;
 }

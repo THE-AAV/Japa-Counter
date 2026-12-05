@@ -16,6 +16,7 @@
     "@capacitor/cli": "^9.0.0",
     "@capacitor/core": "^9.0.0",
     "@capacitor/haptics": "^9.0.0",
+    "@capacitor/local-notifications": "^9.0.0",
     "@capgo/capacitor-neon": "^9.0.1",
     "@google/genai": "^2.4.0",
     "@neon/auth": "^0.8.2",

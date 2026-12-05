@@ -11,6 +11,7 @@ import {
   SadhakaProfile,
   ThemeMode,
 } from '../types/mala';
+import { sacredAudio } from '../utils/sacredAudio';
 import { DeityAvatar } from './DeityAvatar';
 
 interface MalaCounterProps {
@@ -23,7 +24,10 @@ interface MalaCounterProps {
   mode: ChantMode;
   onChangeMode: (mode: ChantMode) => void;
   currentCount: number;
-  sessionMalas: number;
+  todayMalaCount: number;
+  todayNirantarCount: number;
+  isSessionActive: boolean;
+  isSavingSession: boolean;
   preferences: Preferences;
   onUpdatePreferences: (patch: Partial<Preferences>) => void;
   onChantTap: () => void;
@@ -47,7 +51,10 @@ export function MalaCounter({
   mode,
   onChangeMode,
   currentCount,
-  sessionMalas,
+  todayMalaCount,
+  todayNirantarCount,
+  isSessionActive,
+  isSavingSession,
   preferences,
   onUpdatePreferences,
   onChantTap,
@@ -67,6 +74,7 @@ export function MalaCounter({
   // Quote Carousel & Speech Synthesis state
   const [quoteIdx, setQuoteIdx] = useState(0);
   const [isSpeaking, setIsSpeaking] = useState(false);
+  const [quoteAudioMessage, setQuoteAudioMessage] = useState<string | null>(null);
   const touchStartX = useRef<number | null>(null);
 
   const currentQuote = BHAKTI_QUOTES[quoteIdx % BHAKTI_QUOTES.length];
@@ -139,6 +147,11 @@ export function MalaCounter({
   };
 
   const triggerChant = () => {
+    if (!isSessionActive) {
+      onOpenMantraModal();
+      return;
+    }
+    if (isSavingSession) return;
     const isMalaComplete = !isUnlimited && currentCount + 1 >= 108;
     void triggerHapticFeedback(isMalaComplete);
     setPulseActive(true);
@@ -147,38 +160,81 @@ export function MalaCounter({
     onChantTap();
   };
 
-  const handleToggleSpeakQuote = () => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+  const handleToggleSpeakQuote = async () => {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+      sacredAudio.playMalaBell();
+      setQuoteAudioMessage(t.quoteAudioFallback);
+      return;
+    }
     const synth = window.speechSynthesis;
 
     if (isSpeaking) {
       synth.cancel();
       setIsSpeaking(false);
+      setQuoteAudioMessage(null);
       return;
     }
 
     synth.cancel();
+    setQuoteAudioMessage(null);
     const utterance = new SpeechSynthesisUtterance(
       `${currentQuote.text[language]} — ${currentQuote.author[language]}`
     );
     const targetLang = language === 'hi' ? 'hi-IN' : 'en-IN';
     utterance.lang = targetLang;
-    utterance.rate = 0.88;
-    utterance.pitch = 0.95;
+    utterance.rate = 0.82;
+    utterance.pitch = 0.9;
 
-    const voices = synth.getVoices();
+    const voices = await new Promise<SpeechSynthesisVoice[]>((resolve) => {
+      const available = synth.getVoices();
+      if (available.length) {
+        resolve(available);
+        return;
+      }
+
+      const timeout = window.setTimeout(() => resolve(synth.getVoices()), 1200);
+      synth.addEventListener(
+        'voiceschanged',
+        () => {
+          window.clearTimeout(timeout);
+          resolve(synth.getVoices());
+        },
+        { once: true }
+      );
+    });
+    const languageVoices = voices.filter((voice) =>
+      voice.lang.toLowerCase().startsWith(language)
+    );
     const matchingVoice =
-      voices.find((v) => v.lang.toLowerCase() === targetLang.toLowerCase()) ||
-      voices.find((v) => v.lang.toLowerCase().startsWith(language));
+      languageVoices.find((voice) =>
+        /natural|neural|premium|enhanced/i.test(voice.name)
+      ) ||
+      languageVoices.find((voice) =>
+        voice.lang.toLowerCase() === targetLang.toLowerCase()
+      ) ||
+      languageVoices[0];
     if (matchingVoice) {
       utterance.voice = matchingVoice;
     }
 
     utterance.onend = () => setIsSpeaking(false);
-    utterance.onerror = () => setIsSpeaking(false);
+    utterance.onerror = (event) => {
+      setIsSpeaking(false);
+      if (event.error !== 'canceled' && event.error !== 'interrupted') {
+        sacredAudio.playMalaBell();
+        setQuoteAudioMessage(t.quoteAudioFallback);
+      }
+    };
 
     setIsSpeaking(true);
-    synth.speak(utterance);
+    try {
+      synth.speak(utterance);
+    } catch (error) {
+      console.error('Quote speech playback failed:', error);
+      setIsSpeaking(false);
+      sacredAudio.playMalaBell();
+      setQuoteAudioMessage(t.quoteAudioFallback);
+    }
   };
 
   return (
@@ -209,6 +265,11 @@ export function MalaCounter({
               {profile.streakDays} {t.days}
             </span>
           </div>
+          {quoteAudioMessage && (
+            <p role="status" className="text-[11px] text-[#7D6B5D] dark:text-[#baa899]">
+              {quoteAudioMessage}
+            </p>
+          )}
 
           {/* Clickable Punya Points Pill -> Passbook */}
           <button
@@ -285,6 +346,7 @@ export function MalaCounter({
             <button
               id="mode-108"
               type="button"
+              disabled={isSavingSession}
               onClick={() => onChangeMode('108')}
               className={`py-2.5 px-3 rounded-lg text-xs sm:text-sm font-medium transition-all min-h-[44px] whitespace-nowrap ${
                 !isUnlimited
@@ -297,6 +359,7 @@ export function MalaCounter({
             <button
               id="mode-unlimited"
               type="button"
+              disabled={isSavingSession}
               onClick={() => onChangeMode('unlimited')}
               className={`py-2.5 px-3 rounded-lg text-xs sm:text-sm font-medium transition-all min-h-[44px] whitespace-nowrap ${
                 isUnlimited
@@ -309,9 +372,25 @@ export function MalaCounter({
           </div>
 
           {/* Mode Legend */}
-          <p className="mt-2.5 text-xs font-medium text-[#7D6B5D] dark:text-[#baa899]">
-            {isUnlimited ? t.legendNirantar : t.legend108}
-          </p>
+          <div className="w-full max-w-md mt-2.5 space-y-3">
+            <p className="text-center text-xs font-medium text-[#7D6B5D] dark:text-[#baa899]">
+              {isUnlimited ? t.legendNirantar : t.legend108}
+            </p>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="rounded-xl border border-[#E4D9C8] dark:border-[#28231d] bg-white dark:bg-[#181512] px-3 py-2.5 text-center">
+                <p className="text-[11px] text-[#7D6B5D] dark:text-[#baa899]">{t.todayMalaCount}</p>
+                <p className="mt-0.5 text-lg font-semibold tabular-nums text-[#B8530F] dark:text-[#ff9b57]">
+                  {todayMalaCount.toLocaleString()}
+                </p>
+              </div>
+              <div className="rounded-xl border border-[#E4D9C8] dark:border-[#28231d] bg-white dark:bg-[#181512] px-3 py-2.5 text-center">
+                <p className="text-[11px] text-[#7D6B5D] dark:text-[#baa899]">{t.todayNirantarCount}</p>
+                <p className="mt-0.5 text-lg font-semibold tabular-nums text-[#9E6B13] dark:text-[#f4be64]">
+                  {todayNirantarCount.toLocaleString()}
+                </p>
+              </div>
+            </div>
+          </div>
 
           {/* Glowing 108-Bead Circular Progress Ring */}
           <div className="relative w-full flex flex-col items-center justify-center py-5 sm:py-7">
@@ -408,7 +487,7 @@ export function MalaCounter({
                     spa
                   </span>
                   <span className="text-xs font-medium text-[#9E6B13] dark:text-[#f4be64] tabular-nums">
-                    {t.malasCompleted}: {sessionMalas}
+                    {t.malasCompleted}: {Math.floor(todayMalaCount / 108)}
                   </span>
                 </div>
               </div>
@@ -444,7 +523,7 @@ export function MalaCounter({
                 <button
                   id="finish-session-btn"
                   type="button"
-                  disabled={currentCount === 0}
+                  disabled={currentCount === 0 || isSavingSession}
                   onClick={() => setConfirmReset(true)}
                   className="px-5 py-2.5 rounded-xl bg-[#EFE8DC] dark:bg-[#1f1b17] hover:bg-[#E5DCCD] dark:hover:bg-[#28231d] border border-[#E2D6C3] dark:border-[#382f27] text-[#9E6B13] dark:text-[#f4be64] disabled:opacity-40 text-sm font-medium shadow-sm active:scale-95 transition-all min-h-[44px]"
                 >

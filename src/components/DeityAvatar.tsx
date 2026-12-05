@@ -1,19 +1,14 @@
 import { useState } from 'react';
-import durgaAvatar from '../assets/deities/durga.svg';
-import ganeshaAvatar from '../assets/deities/ganesha.svg';
-import hanumanAvatar from '../assets/deities/hanuman.svg';
-import krishnaAvatar from '../assets/deities/krishna.svg';
-import ramaAvatar from '../assets/deities/rama.svg';
-import shivaAvatar from '../assets/deities/shiva.svg';
+import { DEITY_OPTIONS } from '../data/translations';
 import { DeityId } from '../types/mala';
 
 export const DEITY_AVATAR_IMAGES: Record<DeityId, string> = {
-  shiva: shivaAvatar,
-  krishna: krishnaAvatar,
-  rama: ramaAvatar,
-  durga: durgaAvatar,
-  ganesha: ganeshaAvatar,
-  hanuman: hanumanAvatar,
+  shiva: '/avatars/shiva.svg',
+  krishna: '/avatars/krishna.svg',
+  rama: '/avatars/rama.svg',
+  durga: '/avatars/durga.svg',
+  ganesha: '/avatars/ganesha.svg',
+  hanuman: '/avatars/hanuman.svg',
 };
 
 interface DeityAvatarProps {
@@ -128,7 +123,9 @@ function DeityMedallionSvg({ deityId }: { deityId: DeityId }) {
 
 export function DeityAvatar({ deityId, sizeClass = 'w-10 h-10', className = '' }: DeityAvatarProps) {
   const [imgFailed, setImgFailed] = useState(false);
-  const imgSrc = DEITY_AVATAR_IMAGES[deityId];
+  const resolvedDeityId = deityId in DEITY_AVATAR_IMAGES ? deityId : 'shiva';
+  const imgSrc = DEITY_AVATAR_IMAGES[resolvedDeityId];
+  const label = DEITY_OPTIONS.find((deity) => deity.id === resolvedDeityId)?.name.en ?? 'Spiritual';
 
   if (imgSrc && !imgFailed) {
     return (
@@ -137,7 +134,7 @@ export function DeityAvatar({ deityId, sizeClass = 'w-10 h-10', className = '' }
       >
         <img
           src={imgSrc}
-          alt={`${deityId} devotional avatar`}
+          alt={`${label} devotional artwork`}
           onError={() => setImgFailed(true)}
           className="w-full h-full object-cover"
         />
@@ -149,7 +146,7 @@ export function DeityAvatar({ deityId, sizeClass = 'w-10 h-10', className = '' }
     <div
       className={`${sizeClass} rounded-full bg-gradient-to-br from-[#28231d] via-[#181512] to-[#0c0a08] border border-[#f4be64]/45 flex items-center justify-center shrink-0 shadow-sm ${className}`}
     >
-      <DeityMedallionSvg deityId={deityId} />
+      <DeityMedallionSvg deityId={resolvedDeityId} />
     </div>
   );
 }

@@ -170,8 +170,9 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     }
 
     if (req.method === 'DELETE') {
-      await sql`DELETE FROM profiles WHERE firebase_uid = ${decoded.uid}`;
-      res.status(200).json({ deleted: true });
+      res.status(409).json({
+        error: 'Use POST /api/account with action "delete" to delete account data.',
+      });
       return;
     }
 

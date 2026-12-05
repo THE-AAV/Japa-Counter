@@ -1,6 +1,6 @@
 import { App as CapacitorApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AuthOnboarding } from './components/AuthOnboarding';
 import { MalaCounter } from './components/MalaCounter';
 import { MantraModal } from './components/MantraModal';
@@ -14,10 +14,12 @@ import {
   signOutUser,
   type AuthUser,
 } from './lib/auth';
+import { configureReminders } from './lib/reminders';
 import {
   AppTab,
   ChantMode,
   DbJapaSession,
+  DbPunyaTransaction,
   DbProfile,
   DeityId,
   Gender,
@@ -25,6 +27,7 @@ import {
   Mantra,
   PassbookEntry,
   Preferences,
+  PunyaTransaction,
   SadhakaProfile,
   ThemeMode,
 } from './types/mala';
@@ -50,6 +53,10 @@ const DEFAULT_PREFERENCES: Preferences = {
   ambientDroneEnabled: false,
   quotesVisible: true,
   quoteAutoRotate: true,
+  morningReminderEnabled: false,
+  morningReminderTime: '07:00',
+  eveningReminderEnabled: false,
+  eveningReminderTime: '19:00',
 };
 
 function toLocalDateKey(dateInput: string | Date): string {
@@ -117,9 +124,7 @@ function mapDbSessionToPassbookEntry(row: DbJapaSession): PassbookEntry {
     (m) => m.name.en === row.mantra_name || m.name.hi === row.mantra_name
   );
   const uiMode: ChantMode = row.mode === 'mala_108' ? '108' : 'unlimited';
-  const pointsEarned =
-    row.points_earned ??
-    (uiMode === '108' ? row.malas_completed * 100 : row.chants_count);
+  const pointsEarned = Number(row.points_earned ?? 0);
 
   return {
     id: row.id,
@@ -148,11 +153,32 @@ export default function App() {
   const [selectedMantraId, setSelectedMantraId] = useState<string>(PRESET_MANTRAS[0].id);
   const [customMantras, setCustomMantras] = useState<Mantra[]>([]);
   const [currentCount, setCurrentCount] = useState(0);
-  const [sessionMalas, setSessionMalas] = useState(0);
-  const [sessionStartTime, setSessionStartTime] = useState<string | null>(null);
+  const [countsByMode, setCountsByMode] = useState<Record<ChantMode, number>>({
+    '108': 0,
+    unlimited: 0,
+  });
+  const [sessionStartTimes, setSessionStartTimes] = useState<Record<ChantMode, string | null>>({
+    '108': null,
+    unlimited: null,
+  });
+  const [pendingHydratedUserId, setPendingHydratedUserId] = useState<string | null>(null);
+  const [todayKey, setTodayKey] = useState(() => toLocalDateKey(new Date()));
+  const [isSessionActive, setIsSessionActive] = useState(false);
   const [profile, setProfile] = useState<SadhakaProfile>(EMPTY_PROFILE);
-  const [preferences, setPreferences] = useState<Preferences>(DEFAULT_PREFERENCES);
+  const [preferences, setPreferences] = useState<Preferences>(() => {
+    try {
+      const saved = localStorage.getItem('sadhana-japa-preferences-v1');
+      return saved
+        ? { ...DEFAULT_PREFERENCES, ...(JSON.parse(saved) as Partial<Preferences>) }
+        : DEFAULT_PREFERENCES;
+    } catch (error) {
+      console.error('Could not load saved preferences:', error);
+      return DEFAULT_PREFERENCES;
+    }
+  });
+  const [reminderError, setReminderError] = useState<string | null>(null);
   const [entries, setEntries] = useState<PassbookEntry[]>([]);
+  const [pointTransactions, setPointTransactions] = useState<PunyaTransaction[]>([]);
 
   const [isMantraModalOpen, setIsMantraModalOpen] = useState(false);
   const [celebrationMessage, setCelebrationMessage] = useState<string | null>(null);
@@ -168,6 +194,23 @@ export default function App() {
       root.classList.remove('dark');
     }
   }, [theme]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('sadhana-japa-preferences-v1', JSON.stringify(preferences));
+    } catch (error) {
+      console.error('Could not persist preferences:', error);
+    }
+  }, [preferences]);
+
+  useEffect(() => {
+    void configureReminders(preferences, language).then(
+      () => setReminderError(null),
+      (error: unknown) => {
+        setReminderError(error instanceof Error ? error.message : 'Could not schedule reminders.');
+      }
+    );
+  }, [preferences, language]);
 
   const fetchProfile = useCallback(async (user: AuthUser): Promise<SadhakaProfile> => {
     const res = await authFetch('/api/profile');
@@ -193,9 +236,20 @@ export default function App() {
       return;
     }
 
-    const { sessions } = (await res.json()) as { sessions?: DbJapaSession[] };
+    const { sessions, transactions } = (await res.json()) as {
+      sessions?: DbJapaSession[];
+      transactions?: DbPunyaTransaction[];
+    };
     const mapped = (sessions ?? []).map(mapDbSessionToPassbookEntry);
     setEntries(mapped);
+    setPointTransactions((transactions ?? []).map((transaction) => ({
+      id: transaction.id,
+      transactionType: transaction.transaction_type,
+      points: transaction.points,
+      description: transaction.description,
+      sessionId: transaction.session_id,
+      createdAt: transaction.created_at,
+    })));
   }, []);
 
   const loadUserWorkspace = useCallback(
@@ -220,15 +274,78 @@ export default function App() {
       if (!mounted) return;
       setAuthUser(nextUser);
       setAuthLoading(false);
+      setPendingHydratedUserId(null);
 
       if (nextUser) {
+        setProfile(EMPTY_PROFILE);
+        setEntries([]);
+        setPointTransactions([]);
+        try {
+          const saved = localStorage.getItem(`sadhana-japa-pending-v1:${nextUser.uid}`);
+          if (saved) {
+            const pending = JSON.parse(saved) as {
+              countsByMode?: Partial<Record<ChantMode, number>>;
+              sessionStartTimes?: Partial<Record<ChantMode, string | null>>;
+              selectedMantraId?: string;
+              mode?: ChantMode;
+              isSessionActive?: boolean;
+              customMantras?: Mantra[];
+            };
+            const counts = {
+              '108': Number.isFinite(pending.countsByMode?.['108']) ? Math.max(0, pending.countsByMode?.['108'] ?? 0) : 0,
+              unlimited: Number.isFinite(pending.countsByMode?.unlimited) ? Math.max(0, pending.countsByMode?.unlimited ?? 0) : 0,
+            };
+            const restoredMantras = Array.isArray(pending.customMantras)
+              ? pending.customMantras.filter((item) =>
+                  item &&
+                  typeof item.id === 'string' &&
+                  typeof item.name?.en === 'string' &&
+                  typeof item.name?.hi === 'string' &&
+                  typeof item.devanagari === 'string'
+                )
+              : [];
+            setCountsByMode(counts);
+            setSessionStartTimes({
+              '108': pending.sessionStartTimes?.['108'] ?? null,
+              unlimited: pending.sessionStartTimes?.unlimited ?? null,
+            });
+            setSelectedMantraId(
+              typeof pending.selectedMantraId === 'string' ? pending.selectedMantraId : PRESET_MANTRAS[0].id
+            );
+            setMode(pending.mode === 'unlimited' ? 'unlimited' : '108');
+            setCurrentCount(counts[pending.mode === 'unlimited' ? 'unlimited' : '108']);
+            setCustomMantras(restoredMantras);
+            setIsSessionActive(Boolean(pending.isSessionActive));
+          } else {
+            setSelectedMantraId(PRESET_MANTRAS[0].id);
+            setCustomMantras([]);
+            setMode('108');
+            setCurrentCount(0);
+            setCountsByMode({ '108': 0, unlimited: 0 });
+            setSessionStartTimes({ '108': null, unlimited: null });
+            setIsSessionActive(false);
+          }
+        } catch (error) {
+          console.error('Could not restore pending Japa counts:', error);
+          setSelectedMantraId(PRESET_MANTRAS[0].id);
+          setCustomMantras([]);
+          setMode('108');
+          setCurrentCount(0);
+          setCountsByMode({ '108': 0, unlimited: 0 });
+          setSessionStartTimes({ '108': null, unlimited: null });
+          setIsSessionActive(false);
+        }
         void loadUserWorkspace(nextUser);
+        setPendingHydratedUserId(nextUser.uid);
       } else {
         setProfile(EMPTY_PROFILE);
         setEntries([]);
+        setPointTransactions([]);
         setCurrentCount(0);
-        setSessionMalas(0);
-        setSessionStartTime(null);
+        setCountsByMode({ '108': 0, unlimited: 0 });
+        setSessionStartTimes({ '108': null, unlimited: null });
+        setIsSessionActive(false);
+        setCustomMantras([]);
         setActiveTab('counter');
       }
     });
@@ -243,6 +360,34 @@ export default function App() {
       unsubscribe();
     };
   }, [loadUserWorkspace]);
+
+  useEffect(() => {
+    if (!authUser || pendingHydratedUserId !== authUser.uid) return;
+    try {
+      localStorage.setItem(
+        `sadhana-japa-pending-v1:${authUser.uid}`,
+        JSON.stringify({
+          countsByMode,
+          sessionStartTimes,
+          selectedMantraId,
+          mode,
+          isSessionActive,
+          customMantras,
+        })
+      );
+    } catch (error) {
+      console.error('Could not persist pending Japa counts:', error);
+    }
+  }, [
+    authUser,
+    pendingHydratedUserId,
+    countsByMode,
+    sessionStartTimes,
+    selectedMantraId,
+    mode,
+    isSessionActive,
+    customMantras,
+  ]);
 
   // Ambient 432 Hz drone sync
   useEffect(() => {
@@ -301,8 +446,9 @@ export default function App() {
       const key = toLocalDateKey(entry.endTime);
       map[key] = (map[key] ?? 0) + entry.chants;
     }
+    map[todayKey] = (map[todayKey] ?? 0) + countsByMode['108'] + countsByMode.unlimited;
     return map;
-  }, [entries]);
+  }, [entries, countsByMode, todayKey]);
 
   const persistProfileFields = useCallback(
     async (
@@ -354,7 +500,7 @@ export default function App() {
     await loadUserWorkspace(authUser);
   };
 
-  const recordJapaSession = async (params: {
+  const recordJapaSession = useCallback(async (params: {
     mantraName: string;
     sessionMode: ChantMode;
     chantsCount: number;
@@ -362,7 +508,9 @@ export default function App() {
     startedAt: string;
     endedAt: string;
   }) => {
-    if (!authUser) return;
+    if (!authUser) {
+      throw new Error('Sign in before saving a Japa session.');
+    }
 
     const dbMode = params.sessionMode === '108' ? 'mala_108' : 'unlimited';
 
@@ -380,8 +528,7 @@ export default function App() {
 
     if (!res.ok) {
       const errBody = (await res.json().catch(() => ({}))) as { error?: string };
-      console.error('Failed to insert japa_session:', errBody.error ?? res.statusText);
-      return;
+      throw new Error(errBody.error ?? 'Failed to save Japa session.');
     }
 
     const data = (await res.json()) as {
@@ -393,27 +540,116 @@ export default function App() {
       setProfile(mapDbProfileToSadhakaProfile(data.profile, authUser));
     }
     if (data.session) {
-      setEntries((prev) => [mapDbSessionToPassbookEntry(data.session!), ...prev]);
+      const session = mapDbSessionToPassbookEntry(data.session);
+      setEntries((prev) => [session, ...prev]);
+      if (session.pointsEarned > 0) {
+        setPointTransactions((prev) => [
+          {
+            id: session.id,
+            transactionType: 'credit',
+            points: session.pointsEarned,
+            description: session.mode === '108' ? 'Mala Japa' : 'Nirantar Japa',
+            sessionId: session.id,
+            createdAt: session.endTime,
+          },
+          ...prev,
+        ]);
+      }
+    }
+  }, [authUser]);
+
+  const [isSavingSession, setIsSavingSession] = useState(false);
+
+  const flushPendingSessions = async (endedAt: string) => {
+    for (const pendingMode of ['108', 'unlimited'] as const) {
+      const pendingCount = countsByMode[pendingMode];
+      if (pendingCount <= 0) continue;
+      await recordJapaSession({
+        mantraName: selectedMantra.name.en,
+        sessionMode: pendingMode,
+        chantsCount: pendingCount,
+        malasCompleted: pendingMode === '108' ? Math.floor(pendingCount / 108) : 0,
+        startedAt: sessionStartTimes[pendingMode] ?? endedAt,
+        endedAt,
+      });
+      setCountsByMode((prev) => ({ ...prev, [pendingMode]: 0 }));
+      setSessionStartTimes((prev) => ({ ...prev, [pendingMode]: null }));
+      if (mode === pendingMode) setCurrentCount(0);
     }
   };
 
+  const flushPendingSessionsRef = useRef(flushPendingSessions);
+  flushPendingSessionsRef.current = flushPendingSessions;
+  const isSavingSessionRef = useRef(isSavingSession);
+  isSavingSessionRef.current = isSavingSession;
+  const rolloverInProgress = useRef(false);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      const nextDayKey = toLocalDateKey(new Date());
+      if (
+        nextDayKey === todayKey ||
+        !authUser ||
+        isSavingSessionRef.current ||
+        rolloverInProgress.current
+      ) return;
+
+      const previousDayEnd = new Date(`${todayKey}T12:00:00`);
+      previousDayEnd.setHours(23, 59, 59, 999);
+      const endedAt = previousDayEnd.toISOString();
+
+      rolloverInProgress.current = true;
+      void (async () => {
+        setIsSavingSession(true);
+        try {
+          await flushPendingSessionsRef.current(endedAt);
+          setTodayKey(nextDayKey);
+        } catch (error) {
+          setCelebrationMessage(
+            error instanceof Error ? error.message : 'Could not save your previous day Japa.'
+          );
+        } finally {
+          rolloverInProgress.current = false;
+          setIsSavingSession(false);
+        }
+      })();
+    }, 15_000);
+
+    return () => window.clearInterval(timer);
+  }, [authUser, todayKey]);
+
+  const handleStartJapa = async (mantra: Mantra, nextMode: ChantMode) => {
+    const changingMantra = mantra.id !== selectedMantra.id;
+    if (changingMantra) {
+      const nowIso = new Date().toISOString();
+      await flushPendingSessions(nowIso);
+    }
+
+    setSelectedMantraId(mantra.id);
+    setMode(nextMode);
+    setCurrentCount(changingMantra ? 0 : countsByMode[nextMode]);
+    setIsSessionActive(true);
+  };
+
   const handleChantTap = () => {
+    if (!isSessionActive) {
+      setIsMantraModalOpen(true);
+      return;
+    }
+    if (isSavingSession) return;
+
     const nowIso = new Date().toISOString();
 
     const isUnlimited = mode === 'unlimited';
     const nextCountRaw = currentCount + 1;
     const hit108Mala = !isUnlimited && nextCountRaw >= 108;
-    const startTime = sessionStartTime ?? nowIso;
+    const startTime = sessionStartTimes[mode] ?? nowIso;
 
     if (hit108Mala) {
       if (preferences.soundEnabled) {
         sacredAudio.playMalaBell();
       }
-      setCurrentCount(0);
-      setSessionMalas((m) => m + 1);
-      setSessionStartTime(null);
-      setCelebrationMessage(t.malaCompletedToast);
-
+      setIsSavingSession(true);
       void recordJapaSession({
         mantraName: selectedMantra.name.en,
         sessionMode: '108',
@@ -421,7 +657,19 @@ export default function App() {
         malasCompleted: 1,
         startedAt: startTime,
         endedAt: nowIso,
-      });
+      })
+        .then(() => {
+          setCurrentCount(0);
+          setCountsByMode((prev) => ({ ...prev, [mode]: 0 }));
+          setSessionStartTimes((prev) => ({ ...prev, [mode]: null }));
+          setCelebrationMessage(t.malaCompletedToast);
+        })
+        .catch((error: unknown) => {
+          setCelebrationMessage(
+            error instanceof Error ? error.message : 'Could not save this Mala. Please try again.'
+          );
+        })
+        .finally(() => setIsSavingSession(false));
       return;
     }
 
@@ -430,43 +678,48 @@ export default function App() {
     }
 
     setCurrentCount(nextCountRaw);
-    if (!sessionStartTime) {
-      setSessionStartTime(startTime);
+    setCountsByMode((prev) => ({ ...prev, [mode]: nextCountRaw }));
+    if (!sessionStartTimes[mode]) {
+      setSessionStartTimes((prev) => ({ ...prev, [mode]: startTime }));
     }
   };
 
-  const handleSaveResetSession = () => {
-    if (currentCount <= 0) return;
+  const handleSaveResetSession = async () => {
+    if (currentCount <= 0 || isSavingSession) return;
 
     const nowIso = new Date().toISOString();
-    const startIso = sessionStartTime ?? nowIso;
-
-    if (mode === 'unlimited') {
-      const savedChants = currentCount;
-      if (preferences.soundEnabled) {
-        sacredAudio.playMalaBell();
-      }
-
-      setCurrentCount(0);
-      setSessionStartTime(null);
-      setCelebrationMessage(t.nirantarSavedToast.replace('{pts}', String(savedChants)));
-
-      void recordJapaSession({
+    const savedChants = currentCount;
+    const startIso = sessionStartTimes[mode] ?? nowIso;
+    setIsSavingSession(true);
+    try {
+      await recordJapaSession({
         mantraName: selectedMantra.name.en,
-        sessionMode: 'unlimited',
+        sessionMode: mode,
         chantsCount: savedChants,
-        malasCompleted: Math.floor(savedChants / 108),
+        malasCompleted: mode === '108' ? Math.floor(savedChants / 108) : 0,
         startedAt: startIso,
         endedAt: nowIso,
       });
-    } else {
+      if (preferences.soundEnabled) sacredAudio.playMalaBell();
       setCurrentCount(0);
-      setSessionStartTime(null);
-      setCelebrationMessage(t.sessionResetToast);
+      setCountsByMode((prev) => ({ ...prev, [mode]: 0 }));
+      setSessionStartTimes((prev) => ({ ...prev, [mode]: null }));
+      setIsSessionActive(false);
+      setCelebrationMessage(
+        mode === 'unlimited'
+          ? t.nirantarSavedToast.replace('{pts}', String(savedChants))
+          : t.sessionResetToast
+      );
+    } catch (error) {
+      setCelebrationMessage(
+        error instanceof Error ? error.message : 'Could not save this session. Please try again.'
+      );
+    } finally {
+      setIsSavingSession(false);
     }
   };
 
-  const handleAddCustomMantra = (name: string, devanagari: string) => {
+  const handleAddCustomMantra = (name: string, devanagari: string): Mantra => {
     const newMantra: Mantra = {
       id: `custom-${Date.now()}`,
       name: { en: name, hi: name },
@@ -477,7 +730,7 @@ export default function App() {
     };
 
     setCustomMantras((prev) => [...prev, newMantra]);
-    setSelectedMantraId(newMantra.id);
+    return newMantra;
   };
 
   const handleLanguageChange = (nextLang: Language) => {
@@ -499,26 +752,119 @@ export default function App() {
     }
   };
 
+  const handleUpdatePreferences = async (patch: Partial<Preferences>) => {
+    const updated = { ...preferences, ...patch };
+    const reminderChange = [
+      'morningReminderEnabled',
+      'morningReminderTime',
+      'eveningReminderEnabled',
+      'eveningReminderTime',
+    ].some((key) => key in patch);
+
+    if (reminderChange) {
+      try {
+        await configureReminders(updated, language, true);
+        setReminderError(null);
+      } catch (error) {
+        setReminderError(error instanceof Error ? error.message : 'Could not schedule reminders.');
+        return;
+      }
+    }
+    setPreferences(updated);
+  };
+
   const handleSignOut = async () => {
     sacredAudio.stopDrone();
     await signOutUser();
   };
 
   const handleDeleteAccount = async () => {
-    const res = await authFetch('/api/profile', { method: 'DELETE' });
+    setIsSavingSession(true);
+    try {
+      await flushPendingSessions(new Date().toISOString());
+      const res = await authFetch('/api/account', {
+        method: 'POST',
+        body: JSON.stringify({ action: 'delete' }),
+      });
+      if (!res.ok) {
+        const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errBody.error ?? 'Failed to delete account.');
+      }
+      sacredAudio.stopDrone();
+      await signOutUser();
+    } finally {
+      setIsSavingSession(false);
+    }
+  };
+
+  const handleRestorePassbook = async (file: File) => {
+    if (!authUser) throw new Error('Sign in before importing a passbook.');
+    let report: unknown;
+    try {
+      report = JSON.parse(await file.text());
+    } catch {
+      throw new Error(t.restorePassbookError);
+    }
+
+    const res = await authFetch('/api/account', {
+      method: 'POST',
+      body: JSON.stringify({ action: 'import', report }),
+    });
     if (!res.ok) {
       const errBody = (await res.json().catch(() => ({}))) as { error?: string };
-      throw new Error(errBody.error ?? 'Failed to delete account.');
+      throw new Error(errBody.error ?? t.restorePassbookError);
     }
-    sacredAudio.stopDrone();
-    await signOutUser();
+    await loadUserWorkspace(authUser);
+  };
+
+  const handleExportPassbook = async () => {
+    setIsSavingSession(true);
+    try {
+      await flushPendingSessions(new Date().toISOString());
+      const res = await authFetch('/api/account');
+      if (!res.ok) {
+        const errBody = (await res.json().catch(() => ({}))) as { error?: string };
+        throw new Error(errBody.error ?? 'Could not download the passbook.');
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'sadhana-japa-passbook.json';
+      link.click();
+      URL.revokeObjectURL(url);
+    } finally {
+      setIsSavingSession(false);
+    }
   };
 
   // Metrics for Sadhana Profile computed from japa_sessions
-  const todayKey = toLocalDateKey(new Date());
-  const todayChants = activeDayMap[todayKey] ?? 0;
+  const todayMalaChants =
+    entries.filter((entry) => entry.mode === '108' && toLocalDateKey(entry.endTime) === todayKey)
+      .reduce((sum, entry) => sum + entry.chants, 0) + countsByMode['108'];
+  const todayNirantarChants =
+    entries.filter((entry) => entry.mode === 'unlimited' && toLocalDateKey(entry.endTime) === todayKey)
+      .reduce((sum, entry) => sum + entry.chants, 0) + countsByMode.unlimited;
+  const todayChants = todayMalaChants + todayNirantarChants;
   const totalMalas = entries.reduce((sum, e) => sum + e.malas, 0);
   const lifetimeChants = entries.reduce((sum, e) => sum + e.chants, 0);
+  const passbookEntries = useMemo(() => {
+    const now = new Date().toISOString();
+    const pending = (['108', 'unlimited'] as const)
+      .filter((pendingMode) => countsByMode[pendingMode] > 0)
+      .map((pendingMode) => ({
+        id: `pending-${pendingMode}`,
+        mantraId: selectedMantra.id,
+        mantraName: selectedMantra.name,
+        mode: pendingMode,
+        chants: countsByMode[pendingMode],
+        malas: pendingMode === '108' ? Math.floor(countsByMode[pendingMode] / 108) : 0,
+        pointsEarned: 0,
+        startTime: sessionStartTimes[pendingMode] ?? now,
+        endTime: now,
+      }));
+    return [...pending, ...entries];
+  }, [entries, countsByMode, selectedMantra, sessionStartTimes]);
 
   // Loading state while verifying Neon Auth session or fetching profile
   if (authLoading || (authUser && profileLoading && !profile.id)) {
@@ -546,6 +892,7 @@ export default function App() {
         theme={theme}
         onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
         onCompleteOnboarding={handleCompleteOnboarding}
+        onRestorePassbook={handleRestorePassbook}
       />
     );
   }
@@ -561,6 +908,7 @@ export default function App() {
         theme={theme}
         onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
         onCompleteOnboarding={handleCompleteOnboarding}
+        onRestorePassbook={handleRestorePassbook}
       />
     );
   }
@@ -633,18 +981,14 @@ export default function App() {
             profile={profile}
             selectedMantra={selectedMantra}
             mode={mode}
-            onChangeMode={(nextMode) => {
-              setMode(nextMode);
-              setCurrentCount((prev) =>
-                nextMode === '108' && prev >= 108 ? prev % 108 : prev
-              );
-            }}
+            onChangeMode={() => setIsMantraModalOpen(true)}
             currentCount={currentCount}
-            sessionMalas={sessionMalas}
+            todayMalaCount={todayMalaChants}
+            todayNirantarCount={todayNirantarChants}
+            isSessionActive={isSessionActive}
+            isSavingSession={isSavingSession}
             preferences={preferences}
-            onUpdatePreferences={(patch) =>
-              setPreferences((prev) => ({ ...prev, ...patch }))
-            }
+            onUpdatePreferences={handleUpdatePreferences}
             onChantTap={handleChantTap}
             onSaveResetSession={handleSaveResetSession}
             onOpenMantraModal={() => setIsMantraModalOpen(true)}
@@ -657,8 +1001,9 @@ export default function App() {
         {activeTab === 'passbook' && (
           <PunyaPassbook
             language={language}
-            profile={profile}
-            entries={entries}
+            sessions={passbookEntries}
+            transactions={pointTransactions}
+            totalPunyaPoints={profile.punyaPoints}
           />
         )}
 
@@ -669,6 +1014,9 @@ export default function App() {
             theme={theme}
             onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
             profile={profile}
+            preferences={preferences}
+            reminderError={reminderError}
+            onUpdatePreferences={handleUpdatePreferences}
             onChangeDeity={handleDeityChange}
             entries={entries}
             activeDayMap={activeDayMap}
@@ -677,6 +1025,8 @@ export default function App() {
             lifetimeChants={lifetimeChants}
             onSignOut={handleSignOut}
             onDeleteAccount={handleDeleteAccount}
+            onRestorePassbook={handleRestorePassbook}
+            onExportPassbook={handleExportPassbook}
           />
         )}
       </main>
@@ -726,12 +1076,11 @@ export default function App() {
         language={language}
         mantras={allMantras}
         selectedMantraId={selectedMantra.id}
+        selectedMode={mode}
         preferences={preferences}
-        onSelectMantra={(mantra) => setSelectedMantraId(mantra.id)}
+        onStartSession={handleStartJapa}
         onAddCustomMantra={handleAddCustomMantra}
-        onUpdatePreferences={(patch) =>
-          setPreferences((prev) => ({ ...prev, ...patch }))
-        }
+        onUpdatePreferences={handleUpdatePreferences}
         onClose={() => setIsMantraModalOpen(false)}
       />
     </div>

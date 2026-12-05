@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <radialGradient id="saffron" cx="50%" cy="35%" r="75%">
+      <stop offset="0" stop-color="#78513a"/>
+      <stop offset="1" stop-color="#251b17"/>
+    </radialGradient>
+    <linearGradient id="gold" x2="0" y2="1">
+      <stop stop-color="#fff0c8"/>
+      <stop offset="1" stop-color="#c88a48"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="256" fill="url(#saffron)"/>
+  <circle cx="256" cy="256" r="225" fill="none" stroke="#e8c99a" stroke-opacity=".48" stroke-width="3"/>
+  <circle cx="256" cy="256" r="207" fill="none" stroke="#e8c99a" stroke-opacity=".32" stroke-width="2" stroke-dasharray="2 12"/>
+  <circle cx="256" cy="246" r="110" fill="#382922" stroke="url(#gold)" stroke-width="7"/>
+  <path d="M216 219c0-28 17-47 40-47s40 19 40 47v34c0 27-16 45-40 45s-40-18-40-45v-34Z" fill="#d7b58b"/>
+  <path d="M222 219c-16-2-29-13-35-29 22-7 43-3 58 11m45 18c16-2 29-13 35-29-22-7-43-3-58 11" fill="#d7b58b" stroke="url(#gold)" stroke-width="6" stroke-linejoin="round"/>
+  <path d="M244 230c7 5 17 5 24 0m-30 20c12 7 28 7 40 0m-36 19c8 5 18 5 26 0" fill="none" stroke="#8f4b35" stroke-width="6" stroke-linecap="round"/>
+  <path d="M186 345c22-21 45-31 70-31s48 10 70 31v39H186v-39Z" fill="#a65c31" stroke="url(#gold)" stroke-width="6"/>
+  <path d="M358 135v230m-25-205c0-19 11-31 25-31s25 12 25 31-11 31-25 31-25-12-25-31Zm-9 230h68" fill="none" stroke="url(#gold)" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>
+  <circle cx="256" cy="115" r="14" fill="#e7b66c"/>
+  <path d="M256 85v-17m-22 26-11-13m55 13 11-13" stroke="#f1d8ad" stroke-width="6" stroke-linecap="round"/>
+</svg>

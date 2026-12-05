@@ -142,8 +142,15 @@ export const TRANSLATIONS: Record<
     invalidPasswordError: string;
     deleteAccount: string;
     deleteAccountConfirm: string;
+    deleteAccountThanks: string;
+    deleteAccountFinalConfirm: string;
     deletingAccount: string;
     confirmDeleteButton: string;
+    chooseMantraFirst: string;
+    chooseModeSecond: string;
+    startJapa: string;
+    back: string;
+    continue: string;
     // Counter & Top Header
     days: string;
     punya: string;
@@ -166,6 +173,7 @@ export const TRANSLATIONS: Record<
     listenQuote: string;
     stopListening: string;
     speakingNow: string;
+    quoteAudioFallback: string;
     showQuote: string;
     // Navigation
     navCounter: string;
@@ -181,6 +189,8 @@ export const TRANSLATIONS: Record<
     todaysChants: string;
     totalMalas: string;
     lifetimeChants: string;
+    todayMalaCount: string;
+    todayNirantarCount: string;
     heatmapTitle: string;
     heatmapSubtitle: string;
     less: string;
@@ -195,6 +205,7 @@ export const TRANSLATIONS: Record<
     genderDisplay: Record<'male' | 'female' | 'other', string>;
     // Passbook
     passbookTitle: string;
+    passbookSubtitle: string;
     punyaBalance: string;
     rewardsComingSoon: string;
     noSessionsYet: string;
@@ -206,6 +217,28 @@ export const TRANSLATIONS: Record<
     malaUnit: string;
     malasUnit: string;
     ptsUnit: string;
+    punyaPassbookTab: string;
+    naamJapaPassbookTab: string;
+    passbookViews: string;
+    punyaRule: string;
+    punyaTransactions: string;
+    noPunyaTransactions: string;
+    creditTransaction: string;
+    debitTransaction: string;
+    previousMonth: string;
+    nextMonth: string;
+    selectedDayCount: string;
+    noChantsOnDay: string;
+    morningEveningReminders: string;
+    morningReminder: string;
+    eveningReminder: string;
+    reminderTime: string;
+    webReminderNote: string;
+    exportPassbook: string;
+    restorePassbook: string;
+    restorePassbookHelp: string;
+    restorePassbookSuccess: string;
+    restorePassbookError: string;
     // Mantra Modal
     mantraSheetTitle: string;
     mantraSheetSubtitle: string;
@@ -271,9 +304,16 @@ export const TRANSLATIONS: Record<
     switchToSignIn: 'Already have an account? Sign in',
     invalidPasswordError: 'Password must be at least 6 characters.',
     deleteAccount: 'Delete Account',
-    deleteAccountConfirm: 'Permanently delete your profile, Sadhaka ID, and all Japa records?',
-    deletingAccount: 'Deleting...',
-    confirmDeleteButton: 'Confirm Delete',
+    deleteAccountConfirm: 'Thank you for every moment of your sadhana. Naam Japa is a precious practice. Download your passbook first if you want to keep a copy; your profile and Japa history will be permanently deleted.',
+    deleteAccountThanks: 'Your Naam Japa is part of a meaningful spiritual journey. We are grateful you practiced with us.',
+    deleteAccountFinalConfirm: 'This permanently deletes your profile and Japa history and cannot be undone. Make sure you have downloaded any passbook report you want to keep.',
+    deletingAccount: 'Deleting account...',
+    confirmDeleteButton: 'Delete Account',
+    chooseMantraFirst: 'First, choose the mantra or divine name for this session.',
+    chooseModeSecond: 'Now choose how you would like to count this session.',
+    startJapa: 'Begin Japa',
+    back: 'Back',
+    continue: 'Continue',
     days: 'Days',
     punya: 'Punya',
     mode108: '108 Mala Mode',
@@ -287,13 +327,14 @@ export const TRANSLATIONS: Record<
     saveResetSession: 'Save & Reset Session',
     confirmSaveReset: 'Confirm Save & Reset',
     cancel: 'Cancel',
-    malaCompletedToast: '108 Mala Completed! +100 Punya credited to your Passbook.',
-    nirantarSavedToast: 'Nirantar session saved! +{pts} Punya credited to your Passbook.',
-    sessionResetToast: 'Current partial beads saved & ring reset to 0.',
+    malaCompletedToast: '108 chants completed! Your Punya credit has been updated.',
+    nirantarSavedToast: 'Nirantar session saved! {pts} chants recorded.',
+    sessionResetToast: 'Session saved to your Naam Japa Passbook.',
     devotionalWisdom: 'Devotional Wisdom',
     listenQuote: 'Listen to Quote',
     stopListening: 'Stop Voice',
     speakingNow: 'Reading aloud...',
+    quoteAudioFallback: 'Speech is unavailable; a gentle chime was played instead.',
     showQuote: 'Show Quote',
     navCounter: 'Counter',
     navPassbook: 'Passbook',
@@ -307,6 +348,8 @@ export const TRANSLATIONS: Record<
     todaysChants: "Today's Chants",
     totalMalas: 'Total Malas',
     lifetimeChants: 'Lifetime Chants',
+    todayMalaCount: "Today's Mala chants",
+    todayNirantarCount: "Today's Nirantar chants",
     heatmapTitle: '30-Day Sadhana Heatmap',
     heatmapSubtitle: 'Daily chanting intensity over the past 30 days',
     less: 'Less',
@@ -319,7 +362,8 @@ export const TRANSLATIONS: Record<
     changeDeityTitle: 'Sacred Deity Avatar',
     signOut: 'Sign Out',
     genderDisplay: { male: 'Male', female: 'Female', other: 'Other' },
-    passbookTitle: 'Punya Passbook',
+    passbookTitle: 'Passbook',
+    passbookSubtitle: 'Your spiritual practice, preserved day by day.',
     punyaBalance: 'Total Punya Balance',
     rewardsComingSoon: 'Rewards Coming Soon',
     noSessionsYet: 'Complete a 108 Mala or save a Nirantar session to record your first Passbook entry.',
@@ -331,6 +375,28 @@ export const TRANSLATIONS: Record<
     malaUnit: 'Mala',
     malasUnit: 'Malas',
     ptsUnit: 'Punya',
+    punyaPassbookTab: 'Punya Passbook',
+    naamJapaPassbookTab: 'Naam Japa Passbook',
+    passbookViews: 'Passbook views',
+    punyaRule: '1 Punya point for every 108 chants in either mode.',
+    punyaTransactions: 'Punya transactions',
+    noPunyaTransactions: 'Punya credits will appear here after every 108 chants.',
+    creditTransaction: 'Credit',
+    debitTransaction: 'Debit',
+    previousMonth: 'Previous month',
+    nextMonth: 'Next month',
+    selectedDayCount: 'Total chants',
+    noChantsOnDay: 'No Japa recorded on this day.',
+    morningEveningReminders: 'Morning & Evening Reminders',
+    morningReminder: 'Morning Reminder',
+    eveningReminder: 'Evening Reminder',
+    reminderTime: 'Reminder time',
+    webReminderNote: 'Web reminders work while this app remains open. Android reminders are scheduled on your device.',
+    exportPassbook: 'Download Naam Japa Passbook',
+    restorePassbook: 'Import Passbook Report',
+    restorePassbookHelp: 'Upload a JSON passbook report you previously downloaded.',
+    restorePassbookSuccess: 'Naam Japa history restored.',
+    restorePassbookError: 'Could not restore this report.',
     mantraSheetTitle: 'Mantras & Preferences',
     mantraSheetSubtitle: 'Choose a sacred mantra or adjust sound & vibration',
     addCustomMantra: 'Add Custom Mantra',
@@ -394,9 +460,16 @@ export const TRANSLATIONS: Record<
     switchToSignIn: 'पहले से खाता है? लॉगिन करें',
     invalidPasswordError: 'पासवर्ड कम से कम 6 अक्षरों का होना चाहिए।',
     deleteAccount: 'खाता हटाएँ',
-    deleteAccountConfirm: 'क्या आप अपनी प्रोफ़ाइल, साधक आईडी और सभी जप रिकॉर्ड स्थायी रूप से हटाना चाहते हैं?',
-    deletingAccount: 'हटाया जा रहा है...',
-    confirmDeleteButton: 'हटाने की पुष्टि करें',
+    deleteAccountConfirm: 'आपकी प्रत्येक साधना के लिए धन्यवाद। नाम जप एक अनमोल साधना है। यदि पासबुक की प्रति रखनी हो, तो पहले उसे डाउनलोड करें; आपकी प्रोफ़ाइल और जप इतिहास स्थायी रूप से हट जाएगा।',
+    deleteAccountThanks: 'आपका नाम जप एक सार्थक आध्यात्मिक यात्रा है। हमारे साथ साधना करने के लिए आभार।',
+    deleteAccountFinalConfirm: 'इससे आपकी प्रोफ़ाइल और जप इतिहास स्थायी रूप से हट जाएगा और इसे वापस नहीं किया जा सकता। पहले वह पासबुक रिपोर्ट डाउनलोड करें जिसे आप रखना चाहते हैं।',
+    deletingAccount: 'खाता हटाया जा रहा है...',
+    confirmDeleteButton: 'खाता हटाएँ',
+    chooseMantraFirst: 'पहले इस सत्र के लिए मंत्र या भगवान के नाम का चयन करें।',
+    chooseModeSecond: 'अब इस सत्र के लिए जप गणना का तरीका चुनें।',
+    startJapa: 'जप आरंभ करें',
+    back: 'वापस',
+    continue: 'जारी रखें',
     days: 'दिन',
     punya: 'पुण्य',
     mode108: '108 माला मोड',
@@ -410,13 +483,14 @@ export const TRANSLATIONS: Record<
     saveResetSession: 'सत्र सहेजें और रीसेट करें',
     confirmSaveReset: 'पुष्टि करें (सहेजें व रीसेट)',
     cancel: 'रद्द करें',
-    malaCompletedToast: '108 माला पूर्ण! आपकी पासबुक में +100 पुण्य अंक जुड़े।',
-    nirantarSavedToast: 'निरंतर सत्र सहेजा गया! +{pts} पुण्य अंक पासबुक में जुड़े।',
-    sessionResetToast: 'वर्तमान जप सहेजे गए और माला चक्र 0 पर रीसेट हुआ।',
+    malaCompletedToast: '108 जप पूर्ण! आपके पुण्य अंक अपडेट हो गए।',
+    nirantarSavedToast: 'निरंतर सत्र सहेजा गया! {pts} जप दर्ज हुए।',
+    sessionResetToast: 'सत्र आपकी नाम जप पासबुक में सहेजा गया।',
     devotionalWisdom: 'भक्ति अमृत',
     listenQuote: 'वाचन सुनें',
     stopListening: 'रोकें',
     speakingNow: 'वाचन हो रहा है...',
+    quoteAudioFallback: 'वाणी उपलब्ध नहीं है; इसके स्थान पर मधुर घंटी बजाई गई।',
     showQuote: 'वाक्य दिखाएँ',
     navCounter: 'गणक',
     navPassbook: 'पुण्य पासबुक',
@@ -430,6 +504,8 @@ export const TRANSLATIONS: Record<
     todaysChants: 'आज के जप',
     totalMalas: 'कुल मालाएँ',
     lifetimeChants: 'कुल आजीवन जप',
+    todayMalaCount: 'आज के माला जप',
+    todayNirantarCount: 'आज के निरंतर जप',
     heatmapTitle: '30-दिवसीय साधना हीटमैप',
     heatmapSubtitle: 'पिछले 30 दिनों की दैनिक जप तीव्रता',
     less: 'कम',
@@ -442,7 +518,8 @@ export const TRANSLATIONS: Record<
     changeDeityTitle: 'इष्ट देव अवतार',
     signOut: 'साइन आउट करें',
     genderDisplay: { male: 'पुरुष', female: 'महिला', other: 'अन्य' },
-    passbookTitle: 'पुण्य पासबुक',
+    passbookTitle: 'पासबुक',
+    passbookSubtitle: 'आपकी आध्यात्मिक साधना, हर दिन सुरक्षित।',
     punyaBalance: 'कुल पुण्य शेष',
     rewardsComingSoon: 'पुरस्कार शीघ्र आ रहे हैं',
     noSessionsYet: 'अपनी पहली प्रविष्टि देखने के लिए 108 माला पूर्ण करें या निरंतर सत्र सहेजें।',
@@ -454,6 +531,28 @@ export const TRANSLATIONS: Record<
     malaUnit: 'माला',
     malasUnit: 'मालाएँ',
     ptsUnit: 'पुण्य',
+    punyaPassbookTab: 'पुण्य पासबुक',
+    naamJapaPassbookTab: 'नाम जप पासबुक',
+    passbookViews: 'पासबुक के दृश्य',
+    punyaRule: 'दोनों मोड में हर 108 जप पर 1 पुण्य अंक।',
+    punyaTransactions: 'पुण्य लेन-देन',
+    noPunyaTransactions: 'हर 108 जप के बाद पुण्य क्रेडिट यहाँ दिखेंगे।',
+    creditTransaction: 'जमा',
+    debitTransaction: 'निकासी',
+    previousMonth: 'पिछला महीना',
+    nextMonth: 'अगला महीना',
+    selectedDayCount: 'कुल जप',
+    noChantsOnDay: 'इस दिन कोई जप दर्ज नहीं है।',
+    morningEveningReminders: 'प्रातः और सायंकालीन स्मरण',
+    morningReminder: 'प्रातः स्मरण',
+    eveningReminder: 'सायंकालीन स्मरण',
+    reminderTime: 'स्मरण का समय',
+    webReminderNote: 'वेब स्मरण तभी काम करते हैं जब ऐप खुला हो। Android पर स्मरण डिवाइस में निर्धारित होते हैं।',
+    exportPassbook: 'नाम जप पासबुक डाउनलोड करें',
+    restorePassbook: 'पासबुक रिपोर्ट आयात करें',
+    restorePassbookHelp: 'पहले डाउनलोड की गई JSON पासबुक रिपोर्ट अपलोड करें।',
+    restorePassbookSuccess: 'नाम जप इतिहास पुनः प्राप्त हुआ।',
+    restorePassbookError: 'यह रिपोर्ट पुनः प्राप्त नहीं हो सकी।',
     mantraSheetTitle: 'मंत्र और प्राथमिकताएँ',
     mantraSheetSubtitle: 'पावन मंत्र चुनें या ध्वनि व कंपन सेटिंग बदलें',
     addCustomMantra: 'नया मंत्र जोड़ें',

@@ -1,15 +1,16 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { TRANSLATIONS } from '../data/translations';
-import { Language, Mantra, Preferences } from '../types/mala';
+import { ChantMode, Language, Mantra, Preferences } from '../types/mala';
 
 interface MantraModalProps {
   isOpen: boolean;
   language: Language;
   mantras: Mantra[];
   selectedMantraId: string;
+  selectedMode: ChantMode;
   preferences: Preferences;
-  onSelectMantra: (mantra: Mantra) => void;
-  onAddCustomMantra: (name: string, devanagari: string) => void;
+  onStartSession: (mantra: Mantra, mode: ChantMode) => Promise<void>;
+  onAddCustomMantra: (name: string, devanagari: string) => Mantra;
   onUpdatePreferences: (patch: Partial<Preferences>) => void;
   onClose: () => void;
 }
@@ -19,8 +20,9 @@ export function MantraModal({
   language,
   mantras,
   selectedMantraId,
+  selectedMode,
   preferences,
-  onSelectMantra,
+  onStartSession,
   onAddCustomMantra,
   onUpdatePreferences,
   onClose,
@@ -29,6 +31,20 @@ export function MantraModal({
   const [showCustomForm, setShowCustomForm] = useState(false);
   const [customName, setCustomName] = useState('');
   const [customDevanagari, setCustomDevanagari] = useState('');
+  const [step, setStep] = useState<'mantra' | 'mode'>('mantra');
+  const [pendingMantra, setPendingMantra] = useState<Mantra | null>(null);
+  const [pendingMode, setPendingMode] = useState<ChantMode>(selectedMode);
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    setStep('mantra');
+    setPendingMantra(mantras.find((mantra) => mantra.id === selectedMantraId) ?? mantras[0] ?? null);
+    setPendingMode(selectedMode);
+    setStartError(null);
+    setShowCustomForm(false);
+  }, [isOpen]);
 
   if (!isOpen) return null;
 
@@ -36,11 +52,26 @@ export function MantraModal({
     e.preventDefault();
     const trimmed = customName.trim();
     if (!trimmed) return;
-    onAddCustomMantra(trimmed, customDevanagari.trim() || trimmed);
+    const newMantra = onAddCustomMantra(trimmed, customDevanagari.trim() || trimmed);
+    setPendingMantra(newMantra);
     setCustomName('');
     setCustomDevanagari('');
     setShowCustomForm(false);
-    onClose();
+    setStep('mode');
+  };
+
+  const handleStart = async () => {
+    if (!pendingMantra || starting) return;
+    setStarting(true);
+    setStartError(null);
+    try {
+      await onStartSession(pendingMantra, pendingMode);
+      onClose();
+    } catch (error) {
+      setStartError(error instanceof Error ? error.message : 'Could not start this session.');
+    } finally {
+      setStarting(false);
+    }
   };
 
   return (
@@ -77,8 +108,12 @@ export function MantraModal({
 
         {/* Scrollable Content */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5">
-          {/* Mantras List */}
-          <div className="space-y-2.5">
+          {/* Mantra selection, followed by session mode */}
+          <div className="space-y-3">
+            {step === 'mantra' ? (
+              <>
+                <p className="text-sm text-[#5A4A3E] dark:text-[#baa899]">{t.chooseMantraFirst}</p>
+                <div className="space-y-2.5">
             {mantras.map((mantra) => {
               const active = mantra.id === selectedMantraId;
               return (
@@ -86,8 +121,9 @@ export function MantraModal({
                   key={mantra.id}
                   type="button"
                   onClick={() => {
-                    onSelectMantra(mantra);
-                    onClose();
+                    setPendingMantra(mantra);
+                    setStep('mode');
+                    setStartError(null);
                   }}
                   className={`w-full text-left p-3.5 rounded-xl border transition-all flex items-start justify-between gap-3 ${
                     active
@@ -164,6 +200,62 @@ export function MantraModal({
                 <span className="material-symbols-outlined text-[18px]">add</span>
                 <span>{t.addCustomMantra}</span>
               </button>
+            )}
+                </div>
+              </>
+            ) : (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-semibold text-[#2A211B] dark:text-[#f5ece3]">
+                      {pendingMantra?.name[language]}
+                    </p>
+                    <p className="text-xs text-[#5A4A3E] dark:text-[#baa899]">{t.chooseModeSecond}</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setStep('mantra')}
+                    className="px-3 py-2 rounded-lg border border-[#E4D9C8] dark:border-[#382f27] text-xs font-medium text-[#5A4A3E] dark:text-[#baa899]"
+                  >
+                    {t.back}
+                  </button>
+                </div>
+                <div className="grid grid-cols-2 gap-3">
+                  {([
+                    { id: '108' as const, label: t.mode108, icon: 'spa' },
+                    { id: 'unlimited' as const, label: t.modeNirantar, icon: 'all_inclusive' },
+                  ]).map((item) => {
+                    const active = pendingMode === item.id;
+                    return (
+                      <button
+                        key={item.id}
+                        type="button"
+                        aria-pressed={active}
+                        onClick={() => setPendingMode(item.id)}
+                        className={`min-h-[104px] rounded-xl border p-3 flex flex-col items-center justify-center gap-2 text-center transition-colors ${
+                          active
+                            ? 'bg-[#F5EDE0] dark:bg-[#1f1b17] border-[#B8530F] dark:border-[#ff9b57] ring-2 ring-[#B8530F]/25'
+                            : 'bg-[#FAF7F2] dark:bg-[#12100d] border-[#E4D9C8] dark:border-[#28231d]'
+                        }`}
+                      >
+                        <span className="material-symbols-outlined text-2xl text-[#B8530F] dark:text-[#ff9b57]">{item.icon}</span>
+                        <span className="text-xs font-semibold text-[#2A211B] dark:text-[#f5ece3]">{item.label}</span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {startError && (
+                  <p role="alert" className="text-xs text-[#B83B1F] dark:text-[#ff9b57]">{startError}</p>
+                )}
+                <button
+                  type="button"
+                  disabled={!pendingMantra || starting}
+                  onClick={() => void handleStart()}
+                  className="w-full min-h-[46px] rounded-xl bg-[#B8530F] text-[#FFF8F0] text-sm font-semibold disabled:opacity-60"
+                >
+                  {starting ? t.savingProfile : t.startJapa}
+                </button>
+              </div>
             )}
           </div>
 
