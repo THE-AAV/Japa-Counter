@@ -162,6 +162,7 @@ export const TRANSLATIONS: Record<
     unlimitedCount: string;
     malasCompleted: string;
     tapToChant: string;
+    autosaveNote: string;
     saveResetSession: string;
     confirmSaveReset: string;
     cancel: string;
@@ -324,12 +325,13 @@ export const TRANSLATIONS: Record<
     unlimitedCount: 'Continuous Japa',
     malasCompleted: 'Malas Completed',
     tapToChant: 'Tap the bead circle to chant',
-    saveResetSession: 'Save & Reset Session',
-    confirmSaveReset: 'Confirm Save & Reset',
+    autosaveNote: 'Your chants are saved automatically. End your session to reset the counter.',
+    saveResetSession: 'End Session & Reset',
+    confirmSaveReset: 'Confirm End & Reset',
     cancel: 'Cancel',
     malaCompletedToast: '108 chants completed! Your Punya credit has been updated.',
     nirantarSavedToast: 'Nirantar session saved! {pts} chants recorded.',
-    sessionResetToast: 'Session saved to your Naam Japa Passbook.',
+    sessionResetToast: 'Counter reset. Your chants are saved in your Naam Japa Passbook.',
     devotionalWisdom: 'Devotional Wisdom',
     listenQuote: 'Listen to Quote',
     stopListening: 'Stop Voice',
@@ -480,12 +482,13 @@ export const TRANSLATIONS: Record<
     unlimitedCount: 'निरंतर जप',
     malasCompleted: 'पूर्ण मालाएँ',
     tapToChant: 'जप करने के लिए चक्र पर स्पर्श करें',
-    saveResetSession: 'सत्र सहेजें और रीसेट करें',
-    confirmSaveReset: 'पुष्टि करें (सहेजें व रीसेट)',
+    autosaveNote: 'आपका जप अपने आप सहेजा जाता है। गिनती रीसेट करने के लिए सत्र समाप्त करें।',
+    saveResetSession: 'सत्र समाप्त करें और रीसेट करें',
+    confirmSaveReset: 'समाप्ति और रीसेट की पुष्टि करें',
     cancel: 'रद्द करें',
     malaCompletedToast: '108 जप पूर्ण! आपके पुण्य अंक अपडेट हो गए।',
     nirantarSavedToast: 'निरंतर सत्र सहेजा गया! {pts} जप दर्ज हुए।',
-    sessionResetToast: 'सत्र आपकी नाम जप पासबुक में सहेजा गया।',
+    sessionResetToast: 'गिनती रीसेट हुई। आपका जप नाम जप पासबुक में सहेजा गया है।',
     devotionalWisdom: 'भक्ति अमृत',
     listenQuote: 'वाचन सुनें',
     stopListening: 'रोकें',

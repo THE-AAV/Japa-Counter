@@ -2,12 +2,13 @@ import { applyCors, parseJsonBody, verifyAuth, type ApiRequest, type ApiResponse
 import { sql } from './_lib/db.js';
 
 const VALID_MODES = new Set(['mala_108', 'unlimited']);
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 interface CreateSessionPayload {
+  session_id?: unknown;
   mantra_name?: unknown;
   mode?: unknown;
   chants_count?: unknown;
-  malas_completed?: unknown;
   started_at?: unknown;
   ended_at?: unknown;
 }
@@ -58,6 +59,15 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       }
       const mode = body.mode as 'mala_108' | 'unlimited';
 
+      let sessionId: string | null = null;
+      if (body.session_id !== undefined) {
+        if (typeof body.session_id !== 'string' || !UUID_PATTERN.test(body.session_id)) {
+          res.status(400).json({ error: 'session_id must be a valid UUID.' });
+          return;
+        }
+        sessionId = body.session_id;
+      }
+
       const chantsCount = body.chants_count;
       if (
         typeof chantsCount !== 'number' ||
@@ -67,25 +77,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       ) {
         res.status(400).json({ error: 'chants_count must be an integer between 1 and 10800.' });
         return;
-      }
-
-      let malasCompleted = 0;
-      if (body.malas_completed !== undefined) {
-        if (
-          typeof body.malas_completed !== 'number' ||
-          !Number.isInteger(body.malas_completed) ||
-          body.malas_completed < 0 ||
-          body.malas_completed > 100
-        ) {
-          res.status(400).json({ error: 'malas_completed must be an integer between 0 and 100.' });
-          return;
-        }
-        malasCompleted = body.malas_completed;
-      } else if (mode === 'mala_108') {
-        malasCompleted = Math.floor(chantsCount / 108);
-      }
-      if (mode === 'unlimited') {
-        malasCompleted = 0;
       }
 
       if (typeof body.started_at !== 'string' || Number.isNaN(Date.parse(body.started_at))) {
@@ -123,6 +114,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
         sql`
           WITH inserted_session AS (
           INSERT INTO japa_sessions (
+            id,
             user_id,
             mantra_name,
             mode,
@@ -133,11 +125,26 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             ended_at
           )
           SELECT
+            COALESCE(${sessionId}::uuid, gen_random_uuid()),
             ${decoded.uid},
             ${mantraName},
             ${mode},
             ${chantsCount},
-            ${malasCompleted},
+            CASE WHEN ${mode} = 'mala_108' THEN GREATEST(
+              0,
+              FLOOR((COALESCE((
+                SELECT SUM(chants_count)
+                FROM japa_sessions
+                WHERE user_id = ${decoded.uid}
+                  AND mode = 'mala_108'
+              ), 0) + ${chantsCount})::numeric / 108)
+              - FLOOR(COALESCE((
+                SELECT SUM(chants_count)
+                FROM japa_sessions
+                WHERE user_id = ${decoded.uid}
+                  AND mode = 'mala_108'
+              ), 0)::numeric / 108)
+            )::int ELSE 0 END,
             GREATEST(
               0,
               FLOOR((COALESCE((
@@ -159,6 +166,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
               WHERE firebase_uid = ${decoded.uid}
                 AND deletion_pending = false
             )
+          ON CONFLICT (id) DO NOTHING
           RETURNING *
           ),
           inserted_credit AS (
@@ -182,6 +190,12 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             RETURNING id
           )
           SELECT * FROM inserted_session
+          UNION ALL
+          SELECT *
+          FROM japa_sessions
+          WHERE id = ${sessionId}::uuid
+            AND user_id = ${decoded.uid}
+            AND NOT EXISTS (SELECT 1 FROM inserted_session)
         `,
         sql`
           WITH activity_dates AS (
@@ -207,19 +221,14 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
           )
           UPDATE profiles
           SET
-            total_punya_points = COALESCE(total_punya_points, 0) + GREATEST(
-              0,
-              FLOOR((COALESCE((
-                SELECT SUM(chants_count)
-                FROM japa_sessions
-                WHERE user_id = ${decoded.uid}
-              ), 0))::numeric / 108)
-              - FLOOR((COALESCE((
-                SELECT SUM(chants_count)
-                FROM japa_sessions
-                WHERE user_id = ${decoded.uid}
-              ), 0) - ${chantsCount})::numeric / 108)
-            )::bigint,
+            total_punya_points = GREATEST(0, COALESCE((
+              SELECT SUM(CASE
+                WHEN transaction_type = 'credit' THEN points
+                ELSE -points
+              END)
+              FROM punya_transactions
+              WHERE user_id = ${decoded.uid}
+            ), 0))::bigint,
             current_streak = CASE
               WHEN streak.last_date >= (now() AT TIME ZONE 'Asia/Kolkata')::date - 1 THEN streak.days
               ELSE 0
@@ -238,6 +247,10 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
       }
       if (lockedProfiles[0].deletion_pending) {
         res.status(410).json({ error: 'Account deletion is in progress.' });
+        return;
+      }
+      if (!insertedRows.length) {
+        res.status(409).json({ error: 'The session ID is already in use by another account.' });
         return;
       }
 

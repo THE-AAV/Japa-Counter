@@ -151,7 +151,7 @@ export function MalaCounter({
       onOpenMantraModal();
       return;
     }
-    if (isSavingSession) return;
+    if (isSavingSession || (!isUnlimited && currentCount >= 108)) return;
     const isMalaComplete = !isUnlimited && currentCount + 1 >= 108;
     void triggerHapticFeedback(isMalaComplete);
     setPulseActive(true);
@@ -497,7 +497,10 @@ export function MalaCounter({
               {t.tapToChant}
             </p>
 
-            {/* Protected Save & Reset Session Button (NO Undo / -1 button) */}
+            <p className="mt-1 text-[11px] text-center text-[#7D6B5D] dark:text-[#baa899]">
+              {t.autosaveNote}
+            </p>
+
             <div className="mt-3 flex items-center justify-center gap-2">
               {confirmReset ? (
                 <div className="flex items-center gap-2 bg-[#EFE8DC] dark:bg-[#181512] p-1.5 rounded-xl border border-[#E2D6C3] dark:border-[#382f27]">
