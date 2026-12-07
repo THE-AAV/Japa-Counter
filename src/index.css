@@ -24,13 +24,13 @@
     font-family: "Plus Jakarta Sans", "Noto Serif Devanagari", sans-serif;
     overscroll-behavior-y: none;
     max-width: 100%;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   #root {
     max-width: 100%;
     min-width: 0;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 
   .pb-safe {

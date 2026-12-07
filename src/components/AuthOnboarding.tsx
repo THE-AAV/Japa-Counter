@@ -111,7 +111,7 @@ export function AuthOnboarding({
   };
 
   return (
-    <div className="min-h-dvh max-w-full min-w-0 overflow-x-hidden pb-safe bg-[#F9F6F0] dark:bg-[#12100E] text-[#2A211B] dark:text-[#f5ece3] flex flex-col">
+    <div className="min-h-dvh max-w-full min-w-0 overflow-x-clip pb-safe bg-[#F9F6F0] dark:bg-[#12100E] text-[#2A211B] dark:text-[#f5ece3] flex flex-col">
       {/* Top Bar: Language Switcher & Theme Toggle */}
       <header className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-5 pb-2 flex items-center justify-between gap-4">
         <div className="flex items-center gap-2">
