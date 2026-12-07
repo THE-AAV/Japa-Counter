@@ -706,10 +706,11 @@ export default function App() {
         setCelebrationMessage(null);
 
         if (pendingMode === '108' && countsByModeRef.current['108'] >= 108 && nextSyncedCount >= 108) {
-          updateModeCount('108', 0);
-          updateSyncedCount('108', 0);
+          const remainingCount = countsByModeRef.current['108'] % 108;
+          updateModeCount('108', remainingCount);
+          updateSyncedCount('108', remainingCount);
           updateSessionStartTime('108', null);
-          setCurrentCount((current) => modeRef.current === '108' ? 0 : current);
+          setCurrentCount((current) => modeRef.current === '108' ? remainingCount : current);
           setIsSavingSession(false);
           setCelebrationMessage(t.malaCompletedToast);
         }
@@ -801,7 +802,8 @@ export default function App() {
 
   const handleStartJapa = async (mantra: Mantra, nextMode: ChantMode) => {
     const changingMantra = mantra.id !== selectedMantra.id;
-    if (changingMantra) {
+    const changingMode = nextMode !== mode;
+    if (changingMantra || changingMode) {
       const nowIso = new Date().toISOString();
       try {
         await flushPendingSessions(nowIso);
