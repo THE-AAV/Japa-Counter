@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS profiles (
   created_at timestamptz DEFAULT now()
 );
 
-ALTER TABLE profiles
+ALTER TABLE public.profiles
   ADD COLUMN IF NOT EXISTS deletion_pending boolean NOT NULL DEFAULT false;
 
 CREATE TABLE IF NOT EXISTS japa_sessions (

@@ -1,6 +1,7 @@
 import { randomInt } from 'crypto';
 import {
   applyCors,
+  getApiErrorMessage,
   parseJsonBody,
   verifyAuth,
   type ApiRequest,
@@ -180,7 +181,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     res.status(405).json({ error: 'Method not allowed.' });
   } catch (err) {
     console.error('Error in /api/profile:', err);
-    const message = err instanceof Error ? err.message : 'Internal server error.';
-    res.status(500).json({ error: message });
+    res.status(500).json({ error: getApiErrorMessage(err, 'Internal server error.') });
   }
 }

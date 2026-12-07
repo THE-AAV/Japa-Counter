@@ -1,4 +1,11 @@
-import { applyCors, parseJsonBody, verifyAuth, type ApiRequest, type ApiResponse } from './_lib/auth.js';
+import {
+  applyCors,
+  getApiErrorMessage,
+  parseJsonBody,
+  verifyAuth,
+  type ApiRequest,
+  type ApiResponse,
+} from './_lib/auth.js';
 import { sql } from './_lib/db.js';
 
 const VALID_MODES = new Set(['mala_108', 'unlimited']);
@@ -105,8 +112,8 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
 
       const [lockedProfiles, insertedRows, updatedProfileRows] = await sql.transaction([
         sql`
-          SELECT firebase_uid
-               , deletion_pending
+          SELECT firebase_uid,
+                 COALESCE((to_jsonb(profiles)->>'deletion_pending')::boolean, false) AS deletion_pending
           FROM profiles
           WHERE firebase_uid = ${decoded.uid}
           FOR UPDATE
@@ -164,7 +171,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
               SELECT 1
               FROM profiles
               WHERE firebase_uid = ${decoded.uid}
-                AND deletion_pending = false
+                AND COALESCE((to_jsonb(profiles)->>'deletion_pending')::boolean, false) = false
             )
           ON CONFLICT (id) DO NOTHING
           RETURNING *
@@ -236,7 +243,7 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
             last_japa_date = streak.last_date
           FROM streak
           WHERE firebase_uid = ${decoded.uid}
-            AND deletion_pending = false
+            AND COALESCE((to_jsonb(profiles)->>'deletion_pending')::boolean, false) = false
           RETURNING *
         `,
       ]);
@@ -265,7 +272,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     res.status(405).json({ error: 'Method not allowed.' });
   } catch (err) {
     console.error('Error in /api/sessions:', err);
-    const message = err instanceof Error ? err.message : 'Internal server error.';
-    res.status(500).json({ error: message });
+    res.status(500).json({ error: getApiErrorMessage(err, 'Internal server error.') });
   }
 }

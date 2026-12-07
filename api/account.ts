@@ -1,5 +1,6 @@
 import {
   applyCors,
+  getApiErrorMessage,
   parseJsonBody,
   verifyAuth,
   type ApiRequest,
@@ -120,28 +121,13 @@ function parseImportSessions(report: unknown): ImportSession[] | null {
 }
 
 async function handleDelete(uid: string, res: ApiResponse) {
-  const [pending, deleted] = await sql.transaction([
-    sql`
-      UPDATE profiles
-      SET deletion_pending = true
-      WHERE firebase_uid = ${uid}
-      RETURNING firebase_uid
-    `,
-    sql`
-      DELETE FROM profiles
-      WHERE firebase_uid = ${uid}
-        AND deletion_pending = true
-      RETURNING firebase_uid
-    `,
-  ]);
-  if (!pending.length) {
-    res.status(404).json({ error: 'Profile not found.' });
-    return;
-  }
+  const deleted = await sql`
+    DELETE FROM profiles
+    WHERE firebase_uid = ${uid}
+    RETURNING firebase_uid
+  `;
   if (!deleted.length) {
-    res.status(500).json({
-      error: 'Account data could not be deleted. Please try again or contact support.',
-    });
+    res.status(404).json({ error: 'Profile not found.' });
     return;
   }
 
@@ -160,7 +146,8 @@ async function handleImport(uid: string, reportValue: unknown, res: ApiResponse)
   const encodedSessions = JSON.stringify(sessions);
   const [lockedProfiles, importRows] = await sql.transaction([
     sql`
-      SELECT firebase_uid, deletion_pending
+      SELECT firebase_uid,
+             COALESCE((to_jsonb(profiles)->>'deletion_pending')::boolean, false) AS deletion_pending
       FROM profiles
       WHERE firebase_uid = ${uid}
       FOR UPDATE
@@ -187,9 +174,9 @@ async function handleImport(uid: string, reportValue: unknown, res: ApiResponse)
         FROM input_sessions AS imported
         WHERE EXISTS (
           SELECT 1
-          FROM profiles
+          FROM profiles AS profile
           WHERE firebase_uid = ${uid}
-            AND deletion_pending = false
+            AND COALESCE((to_jsonb(profile)->>'deletion_pending')::boolean, false) = false
         )
           AND NOT EXISTS (
             SELECT 1
@@ -309,7 +296,7 @@ async function handleImport(uid: string, reportValue: unknown, res: ApiResponse)
         last_japa_date = streak.last_date
       FROM point_total, streak, inserted_count
       WHERE firebase_uid = ${uid}
-        AND deletion_pending = false
+        AND COALESCE((to_jsonb(profiles)->>'deletion_pending')::boolean, false) = false
       RETURNING inserted_count.count AS imported
     `,
   ]);
@@ -380,7 +367,6 @@ export default async function handler(req: ApiRequest, res: ApiResponse) {
     res.status(405).json({ error: 'Method not allowed.' });
   } catch (err) {
     console.error('Error in /api/account:', err);
-    const message = err instanceof Error ? err.message : 'Internal server error.';
-    res.status(500).json({ error: message });
+    res.status(500).json({ error: getApiErrorMessage(err, 'Internal server error.') });
   }
 }

@@ -11,7 +11,21 @@ export interface AuthUser {
 
 type AuthListener = (user: AuthUser | null) => void;
 
-const neonAuthUrl = (import.meta.env.VITE_NEON_AUTH_URL as string | undefined)?.replace(/\/+$/, '') ?? '';
+const configuredNeonAuthUrl =
+  (import.meta.env.VITE_NEON_AUTH_URL as string | undefined)?.trim() ?? '';
+
+function normalizeNeonAuthUrl(value: string): string {
+  if (!value) return '';
+  try {
+    const url = new URL(value);
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return '';
+    return url.toString().replace(/\/+$/, '');
+  } catch {
+    return '';
+  }
+}
+
+const neonAuthUrl = normalizeNeonAuthUrl(configuredNeonAuthUrl);
 
 export const authClient = createAuthClient(neonAuthUrl, {
   adapter: BetterAuthReactAdapter({
@@ -92,10 +106,21 @@ export function onAuthStateChange(callback: AuthListener): () => void {
 function ensureNeonAuthUrl(): string {
   if (!neonAuthUrl) {
     throw new Error(
-      'VITE_NEON_AUTH_URL is not set in this build. Add it in Vercel Environment Variables (Production) and redeploy.'
+      configuredNeonAuthUrl
+        ? 'VITE_NEON_AUTH_URL must be a valid absolute HTTP or HTTPS URL. Check the deployment settings and redeploy.'
+        : 'VITE_NEON_AUTH_URL is not set in this build. Add it in Vercel Environment Variables (Production) and redeploy.'
     );
   }
   return neonAuthUrl;
+}
+
+export function getFriendlyAuthError(error: unknown, fallback: string): string {
+  if (!(error instanceof Error)) return fallback;
+  const detail = `${error.name} ${error.message}`.toLowerCase();
+  if (/network|fetch|dns|resolve|enotfound|eai_again|name_not_resolved|host|load failed/i.test(detail)) {
+    return 'The sign-in service is unreachable right now. Check your internet connection and try again.';
+  }
+  return error.message || fallback;
 }
 
 export async function signInWithEmail(email: string, password: string): Promise<AuthUser> {

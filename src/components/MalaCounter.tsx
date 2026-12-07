@@ -76,6 +76,14 @@ export function MalaCounter({
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [quoteAudioMessage, setQuoteAudioMessage] = useState<string | null>(null);
   const touchStartX = useRef<number | null>(null);
+  const speechStartTimeout = useRef<number | null>(null);
+
+  const clearSpeechStartTimeout = () => {
+    if (speechStartTimeout.current !== null) {
+      window.clearTimeout(speechStartTimeout.current);
+      speechStartTimeout.current = null;
+    }
+  };
 
   const currentQuote = BHAKTI_QUOTES[quoteIdx % BHAKTI_QUOTES.length];
   const isUnlimited = mode === 'unlimited';
@@ -99,6 +107,7 @@ export function MalaCounter({
       if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
         window.speechSynthesis.cancel();
       }
+      clearSpeechStartTimeout();
     };
   }, [language]);
 
@@ -160,8 +169,12 @@ export function MalaCounter({
     onChantTap();
   };
 
-  const handleToggleSpeakQuote = async () => {
-    if (typeof window === 'undefined' || !('speechSynthesis' in window)) {
+  const handleToggleSpeakQuote = () => {
+    if (
+      typeof window === 'undefined' ||
+      !('speechSynthesis' in window) ||
+      typeof window.SpeechSynthesisUtterance === 'undefined'
+    ) {
       sacredAudio.playMalaBell();
       setQuoteAudioMessage(t.quoteAudioFallback);
       return;
@@ -170,6 +183,7 @@ export function MalaCounter({
 
     if (isSpeaking) {
       synth.cancel();
+      clearSpeechStartTimeout();
       setIsSpeaking(false);
       setQuoteAudioMessage(null);
       return;
@@ -185,23 +199,12 @@ export function MalaCounter({
     utterance.rate = 0.82;
     utterance.pitch = 0.9;
 
-    const voices = await new Promise<SpeechSynthesisVoice[]>((resolve) => {
-      const available = synth.getVoices();
-      if (available.length) {
-        resolve(available);
-        return;
-      }
-
-      const timeout = window.setTimeout(() => resolve(synth.getVoices()), 1200);
-      synth.addEventListener(
-        'voiceschanged',
-        () => {
-          window.clearTimeout(timeout);
-          resolve(synth.getVoices());
-        },
-        { once: true }
-      );
-    });
+    let voices: SpeechSynthesisVoice[] = [];
+    try {
+      voices = synth.getVoices();
+    } catch (error) {
+      console.error('Quote voice lookup failed:', error);
+    }
     const languageVoices = voices.filter((voice) =>
       voice.lang.toLowerCase().startsWith(language)
     );
@@ -217,8 +220,13 @@ export function MalaCounter({
       utterance.voice = matchingVoice;
     }
 
-    utterance.onend = () => setIsSpeaking(false);
+    utterance.onstart = clearSpeechStartTimeout;
+    utterance.onend = () => {
+      clearSpeechStartTimeout();
+      setIsSpeaking(false);
+    };
     utterance.onerror = (event) => {
+      clearSpeechStartTimeout();
       setIsSpeaking(false);
       if (event.error !== 'canceled' && event.error !== 'interrupted') {
         sacredAudio.playMalaBell();
@@ -228,8 +236,15 @@ export function MalaCounter({
 
     setIsSpeaking(true);
     try {
+      speechStartTimeout.current = window.setTimeout(() => {
+        speechStartTimeout.current = null;
+        synth.cancel();
+        setIsSpeaking(false);
+        setQuoteAudioMessage(t.quoteAudioFallback);
+      }, 10000);
       synth.speak(utterance);
     } catch (error) {
+      clearSpeechStartTimeout();
       console.error('Quote speech playback failed:', error);
       setIsSpeaking(false);
       sacredAudio.playMalaBell();
@@ -238,7 +253,7 @@ export function MalaCounter({
   };
 
   return (
-    <div className="w-full max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-6 space-y-4">
+    <div className="w-full min-w-0 max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-3 pb-6 space-y-4">
       {/* Top Header: Mantra Selector, Streak, Clickable Punya Points, Theme Toggle, Deity Avatar */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <button
@@ -265,12 +280,6 @@ export function MalaCounter({
               {profile.streakDays} {t.days}
             </span>
           </div>
-          {quoteAudioMessage && (
-            <p role="status" className="text-[11px] text-[#7D6B5D] dark:text-[#baa899]">
-              {quoteAudioMessage}
-            </p>
-          )}
-
           {/* Clickable Punya Points Pill -> Passbook */}
           <button
             type="button"
@@ -338,9 +347,9 @@ export function MalaCounter({
       )}
 
       {/* Responsive Studio Grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start min-w-0 max-w-full">
         {/* Centerpiece Mala Counter Column */}
-        <div className="lg:col-span-7 flex flex-col items-center">
+        <div className="lg:col-span-7 flex flex-col items-center min-w-0 max-w-full">
           {/* Segmented Mode Toggle */}
           <div className="w-full max-w-md grid grid-cols-2 gap-1 bg-[#EFE8DC] dark:bg-[#181512] p-1 rounded-xl border border-[#E2D6C3] dark:border-[#28231d]">
             <button
@@ -538,11 +547,11 @@ export function MalaCounter({
         </div>
 
         {/* Right Column: Mantra Card & Bhakti Quote Carousel */}
-        <div className="lg:col-span-5 flex flex-col gap-4">
+        <div className="lg:col-span-5 flex flex-col gap-4 min-w-0 max-w-full">
           {/* Active Mantra Card */}
           <div className="bg-white dark:bg-[#181512] rounded-xl p-5 border border-[#E4D9C8] dark:border-[#28231d] shadow-sm">
-            <div className="flex items-start justify-between gap-3">
-              <div>
+            <div className="flex items-start justify-between gap-3 min-w-0">
+              <div className="min-w-0 max-w-full">
                 <p className="text-xs text-[#7D6B5D] dark:text-[#baa899]">
                   {selectedMantra.deity[language]}
                 </p>
@@ -583,7 +592,7 @@ export function MalaCounter({
                 }
                 touchStartX.current = null;
               }}
-              className="relative bg-white dark:bg-[#181512] rounded-xl p-5 shadow-md border border-[#E4D9C8] dark:border-[#28231d] flex flex-col gap-3"
+              className="relative min-w-0 max-w-full bg-white dark:bg-[#181512] rounded-xl p-5 shadow-md border border-[#E4D9C8] dark:border-[#28231d] flex flex-col gap-3"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
@@ -602,6 +611,7 @@ export function MalaCounter({
                   onClick={() => {
                     if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
                       window.speechSynthesis.cancel();
+                      clearSpeechStartTimeout();
                       setIsSpeaking(false);
                     }
                     onUpdatePreferences({ quotesVisible: false });
@@ -616,18 +626,26 @@ export function MalaCounter({
               <button
                 type="button"
                 onClick={handleToggleSpeakQuote}
-                className="text-left group focus-visible:outline-2 focus-visible:outline-[#ff9b57] rounded-lg"
+                className="min-w-0 max-w-full text-left group focus-visible:outline-2 focus-visible:outline-[#ff9b57] rounded-lg"
               >
-                <p className="text-sm sm:text-base font-serif-sacred text-[#2A211B] dark:text-[#f5ece3] italic leading-relaxed">
+                <p className="max-w-full [overflow-wrap:anywhere] text-sm sm:text-base font-serif-sacred text-[#2A211B] dark:text-[#f5ece3] italic leading-relaxed">
                   {currentQuote.text[language]}
                 </p>
-                <p className="text-xs text-[#7D6B5D] dark:text-[#baa899] mt-2">
+                <p className="max-w-full [overflow-wrap:anywhere] text-xs text-[#7D6B5D] dark:text-[#baa899] mt-2">
                   — {currentQuote.author[language]} · {currentQuote.source[language]}
                 </p>
               </button>
+              {quoteAudioMessage && (
+                <p
+                  role="status"
+                  className="min-w-0 max-w-full [overflow-wrap:anywhere] text-[11px] text-[#7D6B5D] dark:text-[#baa899]"
+                >
+                  {quoteAudioMessage}
+                </p>
+              )}
 
               {/* Audio Listen Button + Carousel Dots */}
-              <div className="pt-1 flex items-center justify-between gap-3">
+              <div className="pt-1 flex min-w-0 items-center justify-between gap-3">
                 <button
                   id="listen-chant-btn"
                   type="button"

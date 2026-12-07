@@ -1081,7 +1081,7 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-dvh bg-[#F9F6F0] dark:bg-[#12100E] text-[#2A211B] dark:text-[#f5ece3] flex flex-col transition-colors duration-200">
+    <div className="min-h-dvh max-w-full min-w-0 overflow-x-hidden bg-[#F9F6F0] dark:bg-[#12100E] text-[#2A211B] dark:text-[#f5ece3] flex flex-col transition-colors duration-200">
       {/* Top Sticky App Bar */}
       <header className="sticky top-0 z-40 pt-safe bg-[#F9F6F0]/90 dark:bg-[#12100E]/90 backdrop-blur-xl border-b border-[#E4D9C8] dark:border-[#241e18]">
         <div className="max-w-6xl mx-auto h-14 sm:h-16 px-4 sm:px-6 lg:px-8 flex items-center justify-between gap-4">
@@ -1138,7 +1138,7 @@ export default function App() {
       </header>
 
       {/* Main Content */}
-      <main className="flex-1 pb-24 md:pb-10">
+      <main className="min-w-0 max-w-full flex-1 pb-24 md:pb-10">
         {activeTab === 'counter' && (
           <MalaCounter
             language={language}

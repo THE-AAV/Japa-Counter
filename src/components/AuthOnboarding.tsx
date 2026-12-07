@@ -1,6 +1,11 @@
 import { useState } from 'react';
 import { DEITY_OPTIONS, TRANSLATIONS } from '../data/translations';
-import { signInWithEmail, signInWithGoogle, signUpWithEmail } from '../lib/auth';
+import {
+  getFriendlyAuthError,
+  signInWithEmail,
+  signInWithGoogle,
+  signUpWithEmail,
+} from '../lib/auth';
 import { DeityId, Gender, Language, ThemeMode } from '../types/mala';
 import { DeityAvatar } from './DeityAvatar';
 
@@ -51,7 +56,7 @@ export function AuthOnboarding({
     try {
       await signInWithGoogle();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Google sign-in failed.');
+      setErrorMsg(getFriendlyAuthError(err, 'Google sign-in failed.'));
       setAuthLoading(null);
     }
   };
@@ -76,7 +81,7 @@ export function AuthOnboarding({
         await signInWithEmail(trimmedEmail, password);
       }
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Authentication failed.');
+      setErrorMsg(getFriendlyAuthError(err, 'Authentication failed.'));
       setAuthLoading(null);
     }
   };
@@ -106,7 +111,7 @@ export function AuthOnboarding({
   };
 
   return (
-    <div className="min-h-dvh pb-safe bg-[#F9F6F0] dark:bg-[#12100E] text-[#2A211B] dark:text-[#f5ece3] flex flex-col">
+    <div className="min-h-dvh max-w-full min-w-0 overflow-x-hidden pb-safe bg-[#F9F6F0] dark:bg-[#12100E] text-[#2A211B] dark:text-[#f5ece3] flex flex-col">
       {/* Top Bar: Language Switcher & Theme Toggle */}
       <header className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-5 pb-2 flex items-center justify-between gap-4">
         <div className="flex items-center gap-2">

@@ -21,22 +21,53 @@ let cachedJwks: ReturnType<typeof createRemoteJWKSet> | null = null;
 let cachedAuthOrigin: string | null = null;
 
 function getNeonAuthConfig() {
-  const authUrl = process.env.VITE_NEON_AUTH_URL ?? process.env.NEON_AUTH_URL;
-  if (!authUrl) {
+  const configuredAuthUrl = (process.env.VITE_NEON_AUTH_URL ?? process.env.NEON_AUTH_URL)?.trim();
+  if (!configuredAuthUrl) {
     throw new Error('Missing VITE_NEON_AUTH_URL environment variable.');
   }
 
-  const jwksUrl =
-    process.env.NEON_JWKS_URL ?? `${authUrl.replace(/\/+$/, '')}/.well-known/jwks.json`;
+  const parsedAuthUrl = new URL(configuredAuthUrl);
+  if (parsedAuthUrl.protocol !== 'https:' && parsedAuthUrl.protocol !== 'http:') {
+    throw new Error('VITE_NEON_AUTH_URL must be an absolute HTTP or HTTPS URL.');
+  }
+  const authUrl = parsedAuthUrl.toString().replace(/\/+$/, '');
+  const configuredJwksUrl = process.env.NEON_JWKS_URL?.trim();
+  const parsedJwksUrl = new URL(
+    configuredJwksUrl || `${authUrl}/.well-known/jwks.json`
+  );
+  if (parsedJwksUrl.protocol !== 'https:' && parsedJwksUrl.protocol !== 'http:') {
+    throw new Error('NEON_JWKS_URL must be an absolute HTTP or HTTPS URL.');
+  }
 
   if (!cachedJwks) {
-    cachedJwks = createRemoteJWKSet(new URL(jwksUrl));
+    cachedJwks = createRemoteJWKSet(parsedJwksUrl);
   }
   if (!cachedAuthOrigin) {
     cachedAuthOrigin = new URL(authUrl).origin;
   }
 
   return { jwks: cachedJwks, authOrigin: cachedAuthOrigin };
+}
+
+export function getApiErrorMessage(error: unknown, fallback: string): string {
+  if (
+    error &&
+    typeof error === 'object' &&
+    'code' in error &&
+    'message' in error &&
+    error.code === '42703' &&
+    typeof error.message === 'string' &&
+    error.message.includes('deletion_pending')
+  ) {
+    return 'Account storage needs a database update. Please contact support to complete setup.';
+  }
+  return error instanceof Error ? error.message : fallback;
+}
+
+function isNetworkError(error: unknown): boolean {
+  if (!(error instanceof Error)) return false;
+  const detail = `${error.name} ${error.message}`.toLowerCase();
+  return /network|fetch|dns|resolve|enotfound|eai_again|name_not_resolved|host/i.test(detail);
 }
 
 export function applyCors(req: ApiRequest, res: ApiResponse): boolean {
@@ -89,6 +120,12 @@ export async function verifyAuth(
     };
   } catch (err) {
     console.error('Neon Auth JWT verification failed:', err);
+    if (isNetworkError(err)) {
+      res.status(503).json({
+        error: 'The sign-in service is temporarily unreachable. Check your internet connection and try again.',
+      });
+      return null;
+    }
     res.status(401).json({ error: 'Invalid or expired authentication token.' });
     return null;
   }
