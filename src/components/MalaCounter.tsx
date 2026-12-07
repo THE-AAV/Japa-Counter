@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core';
+import { QueueStrategy, TextToSpeech } from '@capacitor-community/text-to-speech';
 import { Haptics, ImpactStyle, NotificationType } from '@capacitor/haptics';
 import { useEffect, useRef, useState } from 'react';
 import { BHAKTI_QUOTES } from '../data/quotes';
@@ -76,12 +77,12 @@ export function MalaCounter({
   const [isSpeaking, setIsSpeaking] = useState(false);
   const [quoteAudioMessage, setQuoteAudioMessage] = useState<string | null>(null);
   const touchStartX = useRef<number | null>(null);
-  const speechStartTimeout = useRef<number | null>(null);
+  const speechTimeout = useRef<number | null>(null);
 
-  const clearSpeechStartTimeout = () => {
-    if (speechStartTimeout.current !== null) {
-      window.clearTimeout(speechStartTimeout.current);
-      speechStartTimeout.current = null;
+  const clearSpeechTimeout = () => {
+    if (speechTimeout.current !== null) {
+      window.clearTimeout(speechTimeout.current);
+      speechTimeout.current = null;
     }
   };
 
@@ -101,13 +102,13 @@ export function MalaCounter({
     return () => clearInterval(timer);
   }, [preferences.quotesVisible, preferences.quoteAutoRotate, isSpeaking]);
 
-  // Cancel speech synthesis when switching language or unmounting
+  // Stop quote playback when switching language or unmounting
   useEffect(() => {
     return () => {
-      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-        window.speechSynthesis.cancel();
-      }
-      clearSpeechStartTimeout();
+      clearSpeechTimeout();
+      void TextToSpeech.stop().catch((error: unknown) => {
+        console.error('Could not stop quote playback:', error);
+      });
     };
   }, [language]);
 
@@ -169,85 +170,48 @@ export function MalaCounter({
     onChantTap();
   };
 
-  const handleToggleSpeakQuote = () => {
-    if (
-      typeof window === 'undefined' ||
-      !('speechSynthesis' in window) ||
-      typeof window.SpeechSynthesisUtterance === 'undefined'
-    ) {
-      sacredAudio.playMalaBell();
-      setQuoteAudioMessage(t.quoteAudioFallback);
-      return;
-    }
-    const synth = window.speechSynthesis;
-
+  const handleToggleSpeakQuote = async () => {
     if (isSpeaking) {
-      synth.cancel();
-      clearSpeechStartTimeout();
-      setIsSpeaking(false);
-      setQuoteAudioMessage(null);
+      clearSpeechTimeout();
+      try {
+        await TextToSpeech.stop();
+        setQuoteAudioMessage(null);
+      } catch (error) {
+        console.error('Could not stop quote playback:', error);
+        setQuoteAudioMessage(t.quoteAudioFallback);
+      } finally {
+        setIsSpeaking(false);
+      }
       return;
     }
 
-    synth.cancel();
-    setQuoteAudioMessage(null);
-    const utterance = new SpeechSynthesisUtterance(
-      `${currentQuote.text[language]} — ${currentQuote.author[language]}`
-    );
+    const text = `${currentQuote.text[language]} — ${currentQuote.author[language]}`;
     const targetLang = language === 'hi' ? 'hi-IN' : 'en-IN';
-    utterance.lang = targetLang;
-    utterance.rate = 0.82;
-    utterance.pitch = 0.9;
-
-    let voices: SpeechSynthesisVoice[] = [];
-    try {
-      voices = synth.getVoices();
-    } catch (error) {
-      console.error('Quote voice lookup failed:', error);
-    }
-    const languageVoices = voices.filter((voice) =>
-      voice.lang.toLowerCase().startsWith(language)
-    );
-    const matchingVoice =
-      languageVoices.find((voice) =>
-        /natural|neural|premium|enhanced/i.test(voice.name)
-      ) ||
-      languageVoices.find((voice) =>
-        voice.lang.toLowerCase() === targetLang.toLowerCase()
-      ) ||
-      languageVoices[0];
-    if (matchingVoice) {
-      utterance.voice = matchingVoice;
-    }
-
-    utterance.onstart = clearSpeechStartTimeout;
-    utterance.onend = () => {
-      clearSpeechStartTimeout();
-      setIsSpeaking(false);
-    };
-    utterance.onerror = (event) => {
-      clearSpeechStartTimeout();
-      setIsSpeaking(false);
-      if (event.error !== 'canceled' && event.error !== 'interrupted') {
-        sacredAudio.playMalaBell();
-        setQuoteAudioMessage(t.quoteAudioFallback);
-      }
-    };
-
+    setQuoteAudioMessage(null);
     setIsSpeaking(true);
     try {
-      speechStartTimeout.current = window.setTimeout(() => {
-        speechStartTimeout.current = null;
-        synth.cancel();
+      speechTimeout.current = window.setTimeout(() => {
+        speechTimeout.current = null;
+        void TextToSpeech.stop().catch((error: unknown) => {
+          console.error('Could not stop stalled quote playback:', error);
+        });
         setIsSpeaking(false);
         setQuoteAudioMessage(t.quoteAudioFallback);
-      }, 10000);
-      synth.speak(utterance);
+      }, 30000);
+      await TextToSpeech.speak({
+        text,
+        lang: targetLang,
+        rate: 0.82,
+        pitch: 0.9,
+        volume: 1,
+        queueStrategy: QueueStrategy.Flush,
+      });
+      clearSpeechTimeout();
+      setIsSpeaking(false);
     } catch (error) {
-      clearSpeechStartTimeout();
+      clearSpeechTimeout();
       console.error('Quote speech playback failed:', error);
       setIsSpeaking(false);
-      sacredAudio.playMalaBell();
       setQuoteAudioMessage(t.quoteAudioFallback);
     }
   };
@@ -609,11 +573,11 @@ export function MalaCounter({
                   type="button"
                   aria-label="Hide quote card"
                   onClick={() => {
-                    if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
-                      window.speechSynthesis.cancel();
-                      clearSpeechStartTimeout();
-                      setIsSpeaking(false);
-                    }
+                    clearSpeechTimeout();
+                    setIsSpeaking(false);
+                    void TextToSpeech.stop().catch((error: unknown) => {
+                      console.error('Could not stop quote playback:', error);
+                    });
                     onUpdatePreferences({ quotesVisible: false });
                   }}
                   className="w-8 h-8 rounded-full bg-[#F5EDE0] dark:bg-[#1f1b17] flex items-center justify-center text-[#5A4A3E] dark:text-[#baa899] hover:text-[#2A211B] dark:hover:text-[#f5ece3] transition-colors"
