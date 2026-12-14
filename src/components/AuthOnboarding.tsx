@@ -21,7 +21,6 @@ interface AuthOnboardingProps {
     deityId: DeityId;
     language: Language;
   }) => Promise<void>;
-  onRestorePassbook: (file: File) => Promise<void>;
 }
 
 export function AuthOnboarding({
@@ -32,7 +31,6 @@ export function AuthOnboarding({
   theme,
   onToggleTheme,
   onCompleteOnboarding,
-  onRestorePassbook,
 }: AuthOnboardingProps) {
   const t = TRANSLATIONS[language];
 
@@ -46,7 +44,6 @@ export function AuthOnboarding({
   const [gender, setGender] = useState<Gender | null>(null);
   const [deityId, setDeityId] = useState<DeityId>('shiva');
   const [savingProfile, setSavingProfile] = useState(false);
-  const [restoreFile, setRestoreFile] = useState<File | null>(null);
 
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -95,9 +92,6 @@ export function AuthOnboarding({
     setErrorMsg(null);
     setSavingProfile(true);
     try {
-      if (restoreFile) {
-        await onRestorePassbook(restoreFile);
-      }
       await onCompleteOnboarding({
         gender,
         deityId,
@@ -394,21 +388,6 @@ export function AuthOnboarding({
                     );
                   })}
                 </div>
-              </div>
-
-              <div className="rounded-xl border border-[#E4D9C8] dark:border-[#382f27] bg-[#FAF7F2] dark:bg-[#12100d] p-3">
-                <label className="block text-xs font-semibold text-[#2A211B] dark:text-[#f5ece3]">
-                  {t.restorePassbook}
-                  <input
-                    type="file"
-                    accept="application/json,.json"
-                    onChange={(event) => setRestoreFile(event.target.files?.[0] ?? null)}
-                    className="mt-2 block w-full text-xs font-normal file:mr-3 file:rounded-lg file:border-0 file:bg-[#EFE8DC] dark:file:bg-[#1f1b17] file:px-3 file:py-2 file:text-xs file:font-medium file:text-[#5A4A3E] dark:file:text-[#f5ece3]"
-                  />
-                </label>
-                <p className="mt-1.5 text-xs text-[#7D6B5D] dark:text-[#baa899]">
-                  {t.restorePassbookHelp}
-                </p>
               </div>
 
               {errorMsg && (

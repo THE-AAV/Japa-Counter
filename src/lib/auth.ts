@@ -36,8 +36,52 @@ export const authClient = createAuthClient(neonAuthUrl, {
 });
 
 const listeners = new Set<AuthListener>();
-let nativeInitialized = false;
+let nativeInitialization: Promise<void> | null = null;
 let currentUser: AuthUser | null = null;
+const AUTH_REQUEST_TIMEOUT_MS = 20_000;
+
+function withAuthTimeout<T>(
+  request: Promise<T>,
+  action: string,
+  timeoutMs = AUTH_REQUEST_TIMEOUT_MS
+): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const timeoutId = setTimeout(
+      () => reject(new Error(`${action} is taking too long. Check your connection and try again.`)),
+      timeoutMs
+    );
+    request.then(
+      (value) => {
+        clearTimeout(timeoutId);
+        resolve(value);
+      },
+      (error: unknown) => {
+        clearTimeout(timeoutId);
+        reject(error);
+      }
+    );
+  });
+}
+
+function initializeNativeAuth(): Promise<void> {
+  if (!nativeInitialization) {
+    nativeInitialization = (async () => {
+      const listener = await CapacitorNeon.addListener('authStateChange', (event) => {
+        notifyListeners(mapUser(event.session?.user));
+      });
+      try {
+        await CapacitorNeon.initialize({ authUrl: neonAuthUrl });
+      } catch (error) {
+        await listener.remove();
+        throw error;
+      }
+    })().catch((error: unknown) => {
+      nativeInitialization = null;
+      throw error;
+    });
+  }
+  return withAuthTimeout(nativeInitialization, 'Secure sign-in setup');
+}
 
 function getOAuthRedirectUrl(): string {
   const apiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined)?.trim();
@@ -66,23 +110,22 @@ function mapUser(
 
 export async function initAuth(): Promise<AuthUser | null> {
   if (Capacitor.isNativePlatform()) {
-    if (!nativeInitialized) {
-      await CapacitorNeon.initialize({ authUrl: neonAuthUrl });
-      nativeInitialized = true;
-
-      await CapacitorNeon.addListener('authStateChange', (event) => {
-        notifyListeners(mapUser(event.session?.user));
-      });
-    }
-
-    const { session } = await CapacitorNeon.getSession();
+    await initializeNativeAuth();
+    const { session } = await withAuthTimeout(
+      CapacitorNeon.getSession(),
+      'Checking your saved sign-in'
+    );
     const mapped = session?.accessToken ? mapUser(session.user) : null;
     notifyListeners(mapped);
     return mapped;
   }
 
   try {
-    const { data, error } = await authClient.getSession();
+    const { data, error } = await withAuthTimeout(
+      authClient.getSession(),
+      'Checking your saved sign-in',
+      8_000
+    );
     if (error || !data?.user) {
       notifyListeners(null);
       return null;
@@ -117,7 +160,7 @@ function ensureNeonAuthUrl(): string {
 export function getFriendlyAuthError(error: unknown, fallback: string): string {
   if (!(error instanceof Error)) return fallback;
   const detail = `${error.name} ${error.message}`.toLowerCase();
-  if (/network|fetch|dns|resolve|enotfound|eai_again|name_not_resolved|host|load failed/i.test(detail)) {
+  if (/network|fetch|dns|resolve|enotfound|eai_again|name_not_resolved|host|load failed|taking too long|timed out/i.test(detail)) {
     return 'The sign-in service is unreachable right now. Check your internet connection and try again.';
   }
   return error.message || fallback;
@@ -126,14 +169,21 @@ export function getFriendlyAuthError(error: unknown, fallback: string): string {
 export async function signInWithEmail(email: string, password: string): Promise<AuthUser> {
   ensureNeonAuthUrl();
   if (Capacitor.isNativePlatform()) {
-    const { user } = await CapacitorNeon.signInWithPassword({ email, password });
+    await initializeNativeAuth();
+    const { user, session } = await withAuthTimeout(
+      CapacitorNeon.signInWithPassword({ email, password }),
+      'Sign-in'
+    );
     const mapped = mapUser(user);
-    if (!mapped) throw new Error('Sign-in failed.');
+    if (!mapped || !session?.accessToken) throw new Error('Sign-in did not return a valid session. Please try again.');
     notifyListeners(mapped);
     return mapped;
   }
 
-  const { data, error } = await authClient.signIn.email({ email, password });
+  const { data, error } = await withAuthTimeout(
+    authClient.signIn.email({ email, password }),
+    'Sign-in'
+  );
   if (error) {
     throw new Error(error.message ?? 'Sign-in failed.');
   }
@@ -148,22 +198,32 @@ export async function signUpWithEmail(email: string, password: string): Promise<
   const defaultName = email.split('@')[0];
 
   if (Capacitor.isNativePlatform()) {
-    const { user } = await CapacitorNeon.signUp({
-      email,
-      password,
-      name: defaultName,
-    });
+    await initializeNativeAuth();
+    const { user, session } = await withAuthTimeout(
+      CapacitorNeon.signUp({
+        email,
+        password,
+        name: defaultName,
+      }),
+      'Account creation'
+    );
+    if (!session?.accessToken) {
+      throw new Error('Account created. Verify your email, then sign in.');
+    }
     const mapped = mapUser(user);
-    if (!mapped) throw new Error('Sign-up succeeded; please verify your email or sign in.');
+    if (!mapped) throw new Error('Account creation did not return a valid user. Please try signing in.');
     notifyListeners(mapped);
     return mapped;
   }
 
-  const { data, error } = await authClient.signUp.email({
-    email,
-    password,
-    name: defaultName,
-  });
+  const { data, error } = await withAuthTimeout(
+    authClient.signUp.email({
+      email,
+      password,
+      name: defaultName,
+    }),
+    'Account creation'
+  );
   if (error) {
     throw new Error(error.message ?? 'Account creation failed.');
   }
@@ -176,17 +236,24 @@ export async function signUpWithEmail(email: string, password: string): Promise<
 export async function signInWithGoogle(): Promise<void> {
   ensureNeonAuthUrl();
   if (Capacitor.isNativePlatform()) {
-    await CapacitorNeon.signInWithOAuth({
-      provider: 'google',
-      redirectTo: getOAuthRedirectUrl(),
-    });
+    await initializeNativeAuth();
+    await withAuthTimeout(
+      CapacitorNeon.signInWithOAuth({
+        provider: 'google',
+        redirectTo: getOAuthRedirectUrl(),
+      }),
+      'Google sign-in'
+    );
     return;
   }
 
-  const { error } = await authClient.signIn.social({
-    provider: 'google',
-    callbackURL: window.location.origin,
-  });
+  const { error } = await withAuthTimeout(
+    authClient.signIn.social({
+      provider: 'google',
+      callbackURL: window.location.origin,
+    }),
+    'Google sign-in'
+  );
   if (error) {
     throw new Error(error.message ?? 'Google sign-in failed.');
   }

@@ -236,10 +236,7 @@ export const TRANSLATIONS: Record<
     reminderTime: string;
     webReminderNote: string;
     exportPassbook: string;
-    restorePassbook: string;
-    restorePassbookHelp: string;
-    restorePassbookSuccess: string;
-    restorePassbookError: string;
+    exportPassbookSuccess: string;
     // Mantra Modal
     mantraSheetTitle: string;
     mantraSheetSubtitle: string;
@@ -394,11 +391,8 @@ export const TRANSLATIONS: Record<
     eveningReminder: 'Evening Reminder',
     reminderTime: 'Reminder time',
     webReminderNote: 'Web reminders work while this app remains open. Android reminders are scheduled on your device.',
-    exportPassbook: 'Download Naam Japa Passbook',
-    restorePassbook: 'Import Passbook Report',
-    restorePassbookHelp: 'Upload a JSON passbook report you previously downloaded.',
-    restorePassbookSuccess: 'Naam Japa history restored.',
-    restorePassbookError: 'Could not restore this report.',
+    exportPassbook: 'Download Naam Japa Passbook PDF',
+    exportPassbookSuccess: 'Your passbook PDF is ready.',
     mantraSheetTitle: 'Mantras & Preferences',
     mantraSheetSubtitle: 'Choose a sacred mantra or adjust sound & vibration',
     addCustomMantra: 'Add Custom Mantra',
@@ -551,11 +545,8 @@ export const TRANSLATIONS: Record<
     eveningReminder: 'सायंकालीन स्मरण',
     reminderTime: 'स्मरण का समय',
     webReminderNote: 'वेब स्मरण तभी काम करते हैं जब ऐप खुला हो। Android पर स्मरण डिवाइस में निर्धारित होते हैं।',
-    exportPassbook: 'नाम जप पासबुक डाउनलोड करें',
-    restorePassbook: 'पासबुक रिपोर्ट आयात करें',
-    restorePassbookHelp: 'पहले डाउनलोड की गई JSON पासबुक रिपोर्ट अपलोड करें।',
-    restorePassbookSuccess: 'नाम जप इतिहास पुनः प्राप्त हुआ।',
-    restorePassbookError: 'यह रिपोर्ट पुनः प्राप्त नहीं हो सकी।',
+    exportPassbook: 'नाम जप पासबुक PDF डाउनलोड करें',
+    exportPassbookSuccess: 'आपकी पासबुक PDF तैयार है।',
     mantraSheetTitle: 'मंत्र और प्राथमिकताएँ',
     mantraSheetSubtitle: 'पावन मंत्र चुनें या ध्वनि व कंपन सेटिंग बदलें',
     addCustomMantra: 'नया मंत्र जोड़ें',

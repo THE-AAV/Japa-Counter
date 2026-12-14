@@ -88,7 +88,8 @@ export function MalaCounter({
 
   const currentQuote = BHAKTI_QUOTES[quoteIdx % BHAKTI_QUOTES.length];
   const isUnlimited = mode === 'unlimited';
-  const progress = isUnlimited ? 1 : currentCount / 108;
+  const displayCount = isUnlimited || currentCount === 0 ? currentCount : ((currentCount - 1) % 108) + 1;
+  const progress = isUnlimited ? 1 : displayCount / 108;
   const strokeDashoffset = isUnlimited
     ? 0
     : Number((RING_CIRCUMFERENCE * (1 - progress)).toFixed(2));
@@ -161,8 +162,8 @@ export function MalaCounter({
       onOpenMantraModal();
       return;
     }
-    if (isSavingSession || (!isUnlimited && currentCount >= 108)) return;
-    const isMalaComplete = !isUnlimited && currentCount + 1 >= 108;
+    if (isSavingSession) return;
+    const isMalaComplete = !isUnlimited && (currentCount + 1) % 108 === 0;
     void triggerHapticFeedback(isMalaComplete);
     setPulseActive(true);
     setRippleKey((k) => k + 1);
@@ -380,7 +381,7 @@ export function MalaCounter({
               id="chant-tap-area"
               type="button"
               onClick={triggerChant}
-              aria-label={`${t.tapToChant} (${currentCount})`}
+              aria-label={`${t.tapToChant} (${displayCount})`}
               className="relative w-64 h-64 sm:w-72 sm:h-72 rounded-full flex items-center justify-center select-none cursor-pointer active:scale-[0.98] transition-transform focus-visible:outline-2 focus-visible:outline-[#ff9b57]"
             >
               {rippleKey > 0 && (
@@ -446,7 +447,7 @@ export function MalaCounter({
                     id="bead-count"
                     className="text-6xl sm:text-7xl font-light text-[#2A211B] dark:text-[#f5ece3] tabular-nums tracking-tight"
                   >
-                    {currentCount}
+                    {displayCount}
                   </span>
                   {!isUnlimited && (
                     <span className="text-xl sm:text-2xl font-normal text-[#7D6B5D] dark:text-[#baa899] tabular-nums">

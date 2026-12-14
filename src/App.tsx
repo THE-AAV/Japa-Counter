@@ -7,6 +7,8 @@ import { MantraModal } from './components/MantraModal';
 import { PunyaPassbook } from './components/PunyaPassbook';
 import { SadhanaProfile } from './components/SadhanaProfile';
 import { PRESET_MANTRAS, TRANSLATIONS } from './data/translations';
+import { Directory, Filesystem } from '@capacitor/filesystem';
+import { Share } from '@capacitor/share';
 import {
   authFetch,
   initAuth,
@@ -14,6 +16,7 @@ import {
   signOutUser,
   type AuthUser,
 } from './lib/auth';
+import { createPassbookPdf } from './lib/passbookPdf';
 import { configureReminders } from './lib/reminders';
 import {
   AppTab,
@@ -200,7 +203,7 @@ export default function App() {
   sessionStartTimesRef.current = sessionStartTimes;
   const modeRef = useRef(mode);
   modeRef.current = mode;
-  const syncPromisesRef = useRef<Partial<Record<ChantMode, Promise<void>>>>({});
+  const syncPromisesRef = useRef<Partial<Record<ChantMode, Promise<number>>>>({});
 
   const t = TRANSLATIONS[language];
 
@@ -560,25 +563,38 @@ export default function App() {
     malasCompleted: number;
     startedAt: string;
     endedAt: string;
-  }) => {
+  }): Promise<number> => {
     if (!authUser) {
       throw new Error('Sign in before saving a Japa session.');
     }
 
     const dbMode = params.sessionMode === '108' ? 'mala_108' : 'unlimited';
 
-    const res = await authFetch('/api/sessions', {
-      method: 'POST',
-      body: JSON.stringify({
-        session_id: params.sessionId,
-        mantra_name: params.mantraName,
-        mode: dbMode,
-        chants_count: params.chantsCount,
-        malas_completed: params.malasCompleted,
-        started_at: params.startedAt,
-        ended_at: params.endedAt,
-      }),
-    });
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 15_000);
+    let res: Response;
+    try {
+      res = await authFetch('/api/sessions', {
+        method: 'POST',
+        signal: controller.signal,
+        body: JSON.stringify({
+          session_id: params.sessionId,
+          mantra_name: params.mantraName,
+          mode: dbMode,
+          chants_count: params.chantsCount,
+          malas_completed: params.malasCompleted,
+          started_at: params.startedAt,
+          ended_at: params.endedAt,
+        }),
+      });
+    } catch (error) {
+      if (controller.signal.aborted) {
+        throw new Error('Japa sync timed out. Your chants are kept on this device and will retry.');
+      }
+      throw error;
+    } finally {
+      window.clearTimeout(timeoutId);
+    }
 
     if (!res.ok) {
       const errBody = (await res.json().catch(() => ({}))) as { error?: string };
@@ -589,6 +605,10 @@ export default function App() {
       session?: DbJapaSession;
       profile?: DbProfile;
     };
+
+    if (!data.session) {
+      throw new Error('The saved Japa session was not returned by the server.');
+    }
 
     if (data.profile) {
       setProfile(mapDbProfileToSadhakaProfile(data.profile, authUser));
@@ -609,6 +629,7 @@ export default function App() {
           }, ...prev]);
       }
     }
+    return Number(data.session.chants_count);
   }, [authUser]);
 
   const [isSavingSession, setIsSavingSession] = useState(false);
@@ -671,7 +692,7 @@ export default function App() {
 
       const totalCount = countsByModeRef.current[pendingMode];
       const syncedCount = syncedCountsByModeRef.current[pendingMode];
-      const delta = totalCount - syncedCount;
+      const delta = Math.min(totalCount - syncedCount, 10_800);
       if (delta <= 0) return;
 
       let sessionId = pendingBatchIdsRef.current[pendingMode];
@@ -699,8 +720,8 @@ export default function App() {
       syncPromisesRef.current[pendingMode] = request;
 
       try {
-        await request;
-        const nextSyncedCount = syncedCountsByModeRef.current[pendingMode] + delta;
+        const savedCount = await request;
+        const nextSyncedCount = syncedCountsByModeRef.current[pendingMode] + savedCount;
         updateSyncedCount(pendingMode, nextSyncedCount);
         updateBatchId(pendingMode, null);
         setCelebrationMessage(null);
@@ -741,6 +762,36 @@ export default function App() {
   const flushPendingSessionsRef = useRef(flushPendingSessions);
   flushPendingSessionsRef.current = flushPendingSessions;
   const rolloverInProgress = useRef(false);
+
+  useEffect(() => {
+    const syncOnResume = () => {
+      if (document.visibilityState === 'hidden') return;
+      void syncPendingModeRef.current('108').catch((error: unknown) => {
+        setCelebrationMessage(
+          error instanceof Error ? error.message : 'Japa sync is pending. Your chants remain saved on this device.'
+        );
+      });
+      void syncPendingModeRef.current('unlimited').catch((error: unknown) => {
+        setCelebrationMessage(
+          error instanceof Error ? error.message : 'Japa sync is pending. Your chants remain saved on this device.'
+        );
+      });
+    };
+
+    document.addEventListener('visibilitychange', syncOnResume);
+    const appStateListener = Capacitor.isNativePlatform()
+      ? CapacitorApp.addListener('appStateChange', ({ isActive }) => {
+          if (isActive) syncOnResume();
+        })
+      : null;
+
+    return () => {
+      document.removeEventListener('visibilitychange', syncOnResume);
+      if (appStateListener) {
+        void appStateListener.then((listener) => listener.remove());
+      }
+    };
+  }, []);
 
   useEffect(() => {
     if (!authUser || !isSessionActive) return;
@@ -836,20 +887,18 @@ export default function App() {
       return;
     }
     if (isSavingSession) return;
-    if (mode !== 'unlimited' && currentCount >= 108) return;
-
     const nowIso = new Date().toISOString();
 
     const isUnlimited = mode === 'unlimited';
     const nextCountRaw = currentCount + 1;
-    const hit108Mala = !isUnlimited && nextCountRaw >= 108;
+    const hit108Mala =
+      !isUnlimited && Math.floor(nextCountRaw / 108) > Math.floor(currentCount / 108);
     const startTime = sessionStartTimes[mode] ?? nowIso;
 
     if (hit108Mala) {
       if (preferences.soundEnabled) {
         sacredAudio.playMalaBell();
       }
-      setIsSavingSession(true);
     }
 
     if (preferences.soundEnabled) {
@@ -966,26 +1015,6 @@ export default function App() {
     }
   };
 
-  const handleRestorePassbook = async (file: File) => {
-    if (!authUser) throw new Error('Sign in before importing a passbook.');
-    let report: unknown;
-    try {
-      report = JSON.parse(await file.text());
-    } catch {
-      throw new Error(t.restorePassbookError);
-    }
-
-    const res = await authFetch('/api/account', {
-      method: 'POST',
-      body: JSON.stringify({ action: 'import', report }),
-    });
-    if (!res.ok) {
-      const errBody = (await res.json().catch(() => ({}))) as { error?: string };
-      throw new Error(errBody.error ?? t.restorePassbookError);
-    }
-    await loadUserWorkspace(authUser);
-  };
-
   const handleExportPassbook = async () => {
     setIsSavingSession(true);
     try {
@@ -995,13 +1024,52 @@ export default function App() {
         const errBody = (await res.json().catch(() => ({}))) as { error?: string };
         throw new Error(errBody.error ?? 'Could not download the passbook.');
       }
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = 'sadhana-japa-passbook.json';
-      link.click();
-      URL.revokeObjectURL(url);
+      const report = (await res.json()) as {
+        sessions: Array<{
+          mantra_name: string;
+          mode: 'mala_108' | 'unlimited';
+          chants_count: number;
+          malas_completed: number;
+          points_earned: number;
+          ended_at: string;
+        }>;
+        user: { sadhaka_id?: string | null };
+      };
+      const pdf = createPassbookPdf({
+        name: profile.name,
+        sadhakaId: profile.sadhakaId || report.user.sadhaka_id || '',
+        totalChants: report.sessions.reduce((sum, session) => sum + session.chants_count, 0),
+        totalMalas: report.sessions.reduce((sum, session) => sum + session.malas_completed, 0),
+        punyaBalance: profile.punyaPoints,
+        sessions: report.sessions.map((session) => ({
+          mantra: session.mantra_name,
+          mode: session.mode === 'mala_108' ? '108 Mala' : 'Nirantar',
+          chants: session.chants_count,
+          malas: session.malas_completed,
+          points: session.points_earned,
+          endedAt: session.ended_at,
+        })),
+      });
+      const safeId = (profile.sadhakaId || 'sadhaka').replace(/[^\w-]+/g, '-');
+      const fileName = `sadhana-japa-passbook-${safeId}.pdf`;
+
+      if (Capacitor.isNativePlatform()) {
+        const base64 = pdf.output('datauristring').split(',')[1];
+        if (!base64) throw new Error('Could not prepare the passbook PDF.');
+        const file = await Filesystem.writeFile({
+          path: fileName,
+          data: base64,
+          directory: Directory.Cache,
+        });
+        await Share.share({
+          title: t.exportPassbook,
+          text: `Naam Japa Passbook for ${profile.sadhakaId}`,
+          files: [file.uri],
+          dialogTitle: t.exportPassbook,
+        });
+      } else {
+        pdf.save(fileName);
+      }
     } finally {
       setIsSavingSession(false);
     }
@@ -1061,7 +1129,6 @@ export default function App() {
         theme={theme}
         onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
         onCompleteOnboarding={handleCompleteOnboarding}
-        onRestorePassbook={handleRestorePassbook}
       />
     );
   }
@@ -1077,7 +1144,6 @@ export default function App() {
         theme={theme}
         onToggleTheme={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
         onCompleteOnboarding={handleCompleteOnboarding}
-        onRestorePassbook={handleRestorePassbook}
       />
     );
   }
@@ -1194,7 +1260,6 @@ export default function App() {
             lifetimeChants={lifetimeChants}
             onSignOut={handleSignOut}
             onDeleteAccount={handleDeleteAccount}
-            onRestorePassbook={handleRestorePassbook}
             onExportPassbook={handleExportPassbook}
           />
         )}

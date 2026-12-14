@@ -20,7 +20,6 @@ interface SadhanaProfileProps {
   lifetimeChants: number;
   onSignOut: () => void;
   onDeleteAccount: () => Promise<void>;
-  onRestorePassbook: (file: File) => Promise<void>;
   onExportPassbook: () => Promise<void>;
 }
 
@@ -40,7 +39,6 @@ export function SadhanaProfile({
   lifetimeChants,
   onSignOut,
   onDeleteAccount,
-  onRestorePassbook,
   onExportPassbook,
 }: SadhanaProfileProps) {
   const t = TRANSLATIONS[language];
@@ -50,7 +48,6 @@ export function SadhanaProfile({
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [reportError, setReportError] = useState<string | null>(null);
   const [reportMessage, setReportMessage] = useState<string | null>(null);
-  const [restoring, setRestoring] = useState(false);
 
   const handleDeleteClick = async () => {
     setDeleteError(null);
@@ -63,26 +60,12 @@ export function SadhanaProfile({
     }
   };
 
-  const handleRestoreReport = async (file?: File) => {
-    if (!file) return;
-    setReportError(null);
-    setReportMessage(null);
-    setRestoring(true);
-    try {
-      await onRestorePassbook(file);
-      setReportMessage(t.restorePassbookSuccess);
-    } catch (err) {
-      setReportError(err instanceof Error ? err.message : t.restorePassbookError);
-    } finally {
-      setRestoring(false);
-    }
-  };
-
   const handleExportReport = async () => {
     setReportError(null);
     setReportMessage(null);
     try {
       await onExportPassbook();
+      setReportMessage(t.exportPassbookSuccess);
     } catch (err) {
       setReportError(err instanceof Error ? err.message : 'Could not download the passbook.');
     }
@@ -450,22 +433,6 @@ export function SadhanaProfile({
             >
               {t.exportPassbook}
             </button>
-            <label className="block text-xs text-[#5A4A3E] dark:text-[#baa899]">
-              <span className="block mb-1.5 font-medium text-[#2A211B] dark:text-[#f5ece3]">
-                {t.restorePassbook}
-              </span>
-              <input
-                type="file"
-                accept="application/json,.json"
-                disabled={restoring}
-                onChange={(event) => {
-                  void handleRestoreReport(event.target.files?.[0]);
-                  event.target.value = '';
-                }}
-                className="block w-full text-xs file:mr-3 file:rounded-lg file:border-0 file:bg-[#EFE8DC] dark:file:bg-[#1f1b17] file:px-3 file:py-2 file:text-xs file:font-medium file:text-[#5A4A3E] dark:file:text-[#f5ece3]"
-              />
-              <span className="block mt-1.5">{t.restorePassbookHelp}</span>
-            </label>
             {reportMessage && <p role="status" className="text-xs text-green-700 dark:text-green-400">{reportMessage}</p>}
             {reportError && <p role="alert" className="text-xs text-[#B83B1F] dark:text-[#ff9b57]">{reportError}</p>}
           </div>
