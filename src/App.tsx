@@ -1108,9 +1108,11 @@ export default function App() {
     return (
       <div className="min-h-dvh bg-[#F9F6F0] dark:bg-[#12100E] text-[#2A211B] dark:text-[#f5ece3] flex items-center justify-center">
         <div className="flex flex-col items-center gap-3">
-          <span className="material-symbols-outlined material-symbols-filled text-[#B8530F] dark:text-[#ff9b57] text-[36px] animate-pulse">
-            spa
-          </span>
+          <img
+            src="/sadhana-japa-logo.png"
+            alt=""
+            className="w-12 h-12 rounded-full object-cover animate-pulse"
+          />
           <p className="text-sm font-serif-sacred text-[#5A4A3E] dark:text-[#baa899]">
             {t.appName}
           </p>
@@ -1159,9 +1161,11 @@ export default function App() {
               onClick={() => setActiveTab('counter')}
               className="flex items-center gap-2 min-h-[44px] text-left focus-visible:outline-2 focus-visible:outline-[#ff9b57]"
             >
-              <span className="material-symbols-outlined material-symbols-filled text-[#B8530F] dark:text-[#ff9b57] text-[22px] shrink-0">
-                spa
-              </span>
+              <img
+                src="/sadhana-japa-logo.png"
+                alt=""
+                className="w-8 h-8 rounded-full object-cover shrink-0"
+              />
               <h1 className="text-lg sm:text-xl font-bold tracking-wide font-devanagari whitespace-nowrap truncate">
                 {language === 'hi' ? 'जप माला गणक' : t.appName}
               </h1>

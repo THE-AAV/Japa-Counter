@@ -109,9 +109,11 @@ export function AuthOnboarding({
       {/* Top Bar: Language Switcher & Theme Toggle */}
       <header className="w-full max-w-2xl mx-auto px-4 sm:px-6 pt-5 pb-2 flex items-center justify-between gap-4">
         <div className="flex items-center gap-2">
-          <span className="material-symbols-outlined material-symbols-filled text-[#B8530F] dark:text-[#ff9b57] text-[22px]">
-            spa
-          </span>
+          <img
+            src="/sadhana-japa-logo.png"
+            alt=""
+            className="w-8 h-8 rounded-full object-cover"
+          />
           <span className="text-base font-serif-sacred font-semibold tracking-wide">{t.appName}</span>
         </div>
 
@@ -161,9 +163,11 @@ export function AuthOnboarding({
           {/* Sacred Diya Emblem & Heading */}
           <div className="text-center space-y-2">
             <div className="w-14 h-14 mx-auto rounded-full bg-[#F5EDE0] dark:bg-[#1f1b17] border border-[#B8530F]/30 dark:border-[#ff9b57]/35 flex items-center justify-center">
-              <span className="material-symbols-outlined material-symbols-filled text-[#B8530F] dark:text-[#ff9b57] text-[28px]">
-                temple_hindu
-              </span>
+              <img
+                src="/sadhana-japa-logo.png"
+                alt=""
+                className="w-full h-full rounded-full object-cover"
+              />
             </div>
             <h1 className="text-2xl font-serif-sacred font-semibold text-[#2A211B] dark:text-[#f5ece3]">
               {mode === 'login' ? t.welcomeTitle : t.onboardingTitle}
